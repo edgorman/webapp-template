@@ -10,7 +10,7 @@ Workflows, composite actions, repository settings and the moon setup CI runs thr
 - Shared steps live in composite actions under `.github/actions/`.
 - A job signs in to Google Cloud once (`google-github-actions/auth`; the runner's own `gcloud` uses its credentials); composite actions never sign in themselves and use the job's credentials. Secrets are read with `google-github-actions/get-secretmanager-secrets`.
 - Every apply plans and applies in its own job, from the commit it runs for; nothing reads a plan another job wrote. The PR comment is the reviewed reference, and each apply shows its plan in the job summary ([16](../docs/decisions/0016-replan-at-apply.md)).
-- Each workflow authenticates as its own identity: PR checks as `PLAN_`, `push-commit.yaml` and `push-release.yaml` as `DEPLOY_`, promotion and the manual prod apply as `PROMOTE_`, Renovate as `RENOVATE_SERVICE_ACCOUNT`. A PR's plan job gets placeholder tokens and `-refresh=false`, never a secret; a workflow that needs another identity calls a reusable workflow ([21](../docs/decisions/0021-plan-and-apply-identities.md)).
+- Each workflow authenticates as its own identity: PR checks as `PLAN_`, every apply and deploy (`push-commit.yaml`, `push-release.yaml`, promotion and the manual prod apply) as `DEPLOY_`, Renovate as `RENOVATE_SERVICE_ACCOUNT`. A PR's plan job gets placeholder tokens and `-refresh=false`, never a secret; a workflow that needs another identity calls a reusable workflow ([21](../docs/decisions/0021-plan-and-apply-identities.md)).
 
 ### Building with moon
 
@@ -37,7 +37,7 @@ Workflows, composite actions, repository settings and the moon setup CI runs thr
 
 ### Staging Deployments
 
-- Every merge publishes the backend image and the frontend `dist/` by commit SHA to both staging's and prod's stores ([11](../docs/decisions/0011-build-once-promote-by-sha.md)). Only what a service's `publish` marker marks affected is built; the rest is the previous commit's (or the last release's), re-tagged or re-published, and an unchanged image isn't redeployed. List every action and workflow a service's build uses in its marker ([12](../docs/decisions/0012-build-only-what-changed.md)).
+- Every merge publishes the backend image and the frontend `dist/` by commit SHA to the artifact stores every environment deploys from ([11](../docs/decisions/0011-build-once-promote-by-sha.md)). Only what a service's `publish` marker marks affected is built; the rest is the previous commit's (or the last release's), re-tagged or re-published, and an unchanged image isn't redeployed. List every action and workflow a service's build uses in its marker ([12](../docs/decisions/0012-build-only-what-changed.md)).
 - `push-commit.yaml` diffs against the previous commit when its run succeeded, else the last release tag. The backend and frontend deploy in parallel as the `services` matrix (the frontend's steps are the `frontend-staging` action), and `smoke` is skipped when nothing deployable changed ([8](../docs/decisions/0008-moon-gates-every-ci-job.md)). A second binary under `services/backend/cmd/` adds a matrix leg, a `publish` marker and a `changed` output.
 - The frontend bundle carries nothing environment-specific; `config.json` is written at deploy time ([11](../docs/decisions/0011-build-once-promote-by-sha.md)).
 - Staging shows the short commit SHA; only production shows a release tag ([13](../docs/decisions/0013-releases-from-release-please.md)).
@@ -52,7 +52,7 @@ Workflows, composite actions, repository settings and the moon setup CI runs thr
 
 ### Production Releases
 
-- Merging the release PR promotes it: `push-release.yaml`'s `release-please` tags the release and `promote` calls `promote-release.yaml`, which applies prod Terraform, then deploys the backend and the frontend by commit SHA from prod's own stores. Never rebuild for production, and never copy between projects ([11](../docs/decisions/0011-build-once-promote-by-sha.md)).
+- Merging the release PR promotes it: `push-release.yaml`'s `release-please` tags the release and `promote` calls `promote-release.yaml`, which applies prod Terraform, then deploys the backend and the frontend by commit SHA from the artifact stores staging deployed from. Never rebuild for production ([11](../docs/decisions/0011-build-once-promote-by-sha.md)).
 - The `release-<version>` image tag is for retention only; deploy by SHA ([23](../docs/decisions/0023-artifact-retention.md)).
 - Rollback is `promote-release.yaml` run by hand (`workflow_dispatch`) with an earlier release tag; so is finishing a promotion whose deploy failed ([13](../docs/decisions/0013-releases-from-release-please.md)).
 - `apply-infrastructure-prod.yaml` is only for backfilling a new per-environment resource a merge depends on; say so in that PR ([15](../docs/decisions/0015-manual-prod-infrastructure-apply.md)).

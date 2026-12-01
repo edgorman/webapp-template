@@ -6,7 +6,7 @@ Staging applies on every merge, prod only on promotion, so prod state can lag `m
 
 ## Decision
 
-`apply-infrastructure-prod.yaml` (**Apply Prod Infrastructure (Manual)**, `workflow_dispatch`) runs only `terraform apply` on prod, with no release. It requires typing `apply`, runs as the promote identity ([21](0021-plan-and-apply-identities.md)) and shares Promote Release's concurrency group.
+`apply-infrastructure-prod.yaml` (**Apply Prod Infrastructure (Manual)**, `workflow_dispatch`) runs only `terraform apply` on prod, with no release. It requires typing `apply`, runs as the deploy identity ([21](0021-plan-and-apply-identities.md)) and shares Promote Release's concurrency group.
 
 ## Consequences
 

@@ -1,12 +1,12 @@
-# A Worker per environment, named <gcp_project_prefix>-<env> to match the cloudflare_project_name
-# inputs in push-commit.yaml / promote-release.yaml. Terraform creates the Worker and its domains;
+# A Worker per environment, named <app_name>-<env> to match the cloudflare_project_name inputs in
+# push-commit.yaml / promote-release.yaml. Terraform creates the Worker and its domains;
 # wrangler (services/frontend/wrangler.jsonc, frontend-deploy) only uploads versions of it. Each is
 # served at its workers.dev address, plus a custom domain for every entry in frontend_hostnames.
 resource "cloudflare_worker" "frontend" {
-  for_each = toset(var.gcp_projects)
+  for_each = toset(var.environments)
 
   account_id = var.cloudflare_account_id
-  name       = "${var.gcp_project_prefix}-${each.key}"
+  name       = "${var.app_name}-${each.key}"
 
   subdomain = {
     enabled = true

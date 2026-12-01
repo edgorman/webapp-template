@@ -1,1 +1,2 @@
-bucket = "myapp-stag-terraform-state"
+bucket = "myapp-terraform-state"
+prefix = "stag"

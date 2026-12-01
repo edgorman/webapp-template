@@ -1,5 +1,5 @@
 variable "gcp_project_id" {
-  description = "The GCP project this environment's resources are created in (e.g. myapp-stag)"
+  description = "The app's GCP project, shared by every environment (e.g. myapp)"
   type        = string
 }
 
@@ -32,7 +32,7 @@ variable "backend_max_instances" {
 }
 
 variable "ci_service_account" {
-  description = "Email of the CI service account infrastructure/root creates, granted what CI needs on this environment's resources. The workflows pass the SERVICE_ACCOUNT Actions variable."
+  description = "Email of the CI service account infrastructure/root creates, granted what CI needs on this environment's resources. The workflows pass the DEPLOY_SERVICE_ACCOUNT Actions variable."
   type        = string
 }
 

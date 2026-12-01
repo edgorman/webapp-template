@@ -23,9 +23,8 @@ terraform {
 }
 
 provider "google" {
-  project = var.gcp_provider_project_id
-  region  = var.gcp_provider_region
-  zone    = var.gcp_provider_zone
+  project = var.gcp_project_id
+  region  = var.gcp_region
 }
 
 # Writes the Actions variables in github_cicd.tf. Repository settings are in .github/settings.yml.

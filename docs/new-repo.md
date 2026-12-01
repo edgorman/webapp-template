@@ -16,21 +16,21 @@ Click **Use this template** on GitHub. Then, in the new repository:
 
 ## 2. Name your project
 
-Every name lives in five files; nothing else in the repository needs editing. Pick a short `prefix` (lowercase, hyphens, at most 25 characters): the GCP projects will be `<prefix>-root`, `<prefix>-stag` and `<prefix>-prod`, and project ids are global, so check they're free.
+Every name lives in five files; nothing else in the repository needs editing. Pick a GCP project id (lowercase, hyphens, 6 to 30 characters; ids are global, so check it's free) and a short `app_name` for the Cloudflare Workers (`<app_name>-stag` and `<app_name>-prod`). Staging and prod share the one project ([20](decisions/0020-one-gcp-project-per-app.md)).
 
 | File | Set |
 | --- | --- |
-| `infrastructure/config/root/terraform.tfvars` | `gcp_provider_project_id` (`<prefix>-root`), region and zone, `gcp_project_prefix`, `github_repository_owner`/`_name`, `site_name`; with a domain, `cloudflare_zone` and `frontend_hostnames` |
-| `infrastructure/config/root/terraform.tfbackend` | `<prefix>-root-terraform-state` |
-| `infrastructure/config/staging/terraform.tfvars` | `gcp_project_id` (`<prefix>-stag`), `gcp_region`, `backend_cors_origin` (`https://` + the `stag` hostname, or `https://<prefix>-stag.<account>.workers.dev` without a domain), `alert_notification_emails` (`[]` to email nobody) |
-| `infrastructure/config/staging/terraform.tfbackend` | `<prefix>-stag-terraform-state` |
+| `infrastructure/config/root/terraform.tfvars` | `gcp_project_id`, `gcp_region`, `app_name`, `github_repository_owner`/`_name`, `site_name`; with a domain, `cloudflare_zone` and `frontend_hostnames` |
+| `infrastructure/config/root/terraform.tfbackend` | `bucket`: `<project id>-terraform-state` |
+| `infrastructure/config/staging/terraform.tfvars` | `gcp_project_id`, `gcp_region`, `backend_cors_origin` (`https://` + the `stag` hostname, or `https://<app_name>-stag.<account>.workers.dev` without a domain), `alert_notification_emails` (`[]` to email nobody) |
+| `infrastructure/config/staging/terraform.tfbackend` | `bucket`: the same as root's |
 | `infrastructure/config/prod/terraform.tfvars` and `.tfbackend` | the same for `prod` |
 
 Optionally rename the Go module (`go mod edit -module` in `services/backend`, then rewrite the imports); nothing outside the repository imports it, so the template's path works as-is.
 
-## 3. Create the root project and credentials
+## 3. Create the project and credentials
 
-1. Create the GCP project `<prefix>-root` by hand and link it to your billing account. Everything else is created by Terraform.
+1. Create the GCP project by hand and link it to your billing account. Everything in it is created by Terraform.
 2. In that project, create an OAuth 2.0 client ID for Google sign-in (see "Google Sign-In" in `services/frontend/README.md`) and set `google_client_id` in the root `terraform.tfvars`. Its authorized JavaScript origins are `http://localhost:5173` and both site URLs (the `frontend_hostnames`, or the `workers.dev` addresses).
 3. Create a GitHub fine-grained personal access token, scoped to the new repository only, with read and write access to:
 
@@ -45,7 +45,7 @@ Optionally rename the Go module (`go mod edit -module` in `services/backend`, th
 
    (Metadata read is added automatically.) One token serves all of them, and it is stored in Secret Manager as `github_provider_token`. A PR opened with the workflow's own token would not trigger the PR checks, which is why release-please and Renovate use this one: their PRs are authored by whoever owns the token. Only the deploy and renovate identities can read it. It holds Contents and Workflows write, so on a repository without branch protection it could push to `main`; keep it scoped to this one repository.
 
-   A fine-grained token expires. To rotate it, create a new one with the same permissions and add it as a new version of the `github_provider_token` secret (`gcloud secrets versions add github_provider_token --data-file=- --project=<prefix>-root`); the workflows read `latest`. Drop Issues and Commit statuses if you remove Renovate's dependency dashboard and status checks.
+   A fine-grained token expires. To rotate it, create a new one with the same permissions and add it as a new version of the `github_provider_token` secret (`gcloud secrets versions add github_provider_token --data-file=- --project=<project id>`); the workflows read `latest`. Drop Issues and Commit statuses if you remove Renovate's dependency dashboard and status checks.
 4. Create a Cloudflare API token with **Account: Workers Scripts: Edit** (plus **Zone: Workers Routes: Edit**, **Zone: DNS: Edit** and **Zone: Zone: Read** on your zone, if you have a domain), and set your Cloudflare account id (not a secret) as `cloudflare_account_id` in the root `terraform.tfvars`.
 
 ## 4. Bootstrap the root
@@ -57,7 +57,7 @@ cd infrastructure/root
 TF_VAR_github_provider_token=<PAT> TF_VAR_cloudflare_api_token=<TOKEN> make init
 ```
 
-It creates the environment projects, the state buckets, each environment's artifact registry and frontend bucket, Workload Identity Federation for this repository, the Cloudflare Workers (and, with a domain, their custom domains, which create their own DNS records), stores the two tokens in Secret Manager, and writes the repository variables the workflows read (`WORKLOAD_IDENTITY_PROVIDER`, `PLAN_SERVICE_ACCOUNT`, `DEPLOY_SERVICE_ACCOUNT`, `PROMOTE_SERVICE_ACCOUNT`, `CLOUDFLARE_ACCOUNT_ID`, `GOOGLE_CLIENT_ID`, `GCP_ROOT_PROJECT`, `GCP_PROJECT_PREFIX`, `GCP_REGION`, `SITE_NAME`, `STAGING_URL`, `PRODUCTION_URL`). Then it moves its own state into the bucket it made.
+It enables the project's APIs and creates the state bucket, both Firestore databases, the artifact registry and frontend bucket, Workload Identity Federation for this repository, the Cloudflare Workers (and, with a domain, their custom domains, which create their own DNS records), stores the two tokens in Secret Manager, and writes the repository variables the workflows read (`WORKLOAD_IDENTITY_PROVIDER`, `PLAN_SERVICE_ACCOUNT`, `DEPLOY_SERVICE_ACCOUNT`, `RENOVATE_SERVICE_ACCOUNT`, `CLOUDFLARE_ACCOUNT_ID`, `GOOGLE_CLIENT_ID`, `GCP_PROJECT_ID`, `GCP_REGION`, `APP_NAME`, `SITE_NAME`, `STAGING_URL`, `PRODUCTION_URL`). Then it moves its own state into the bucket it made.
 
 Without a domain, check `terraform output frontend_workers_dev_urls` and use those addresses in `backend_cors_origin` and the OAuth client's origins.
 

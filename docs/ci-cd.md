@@ -37,7 +37,7 @@ Title the PR as a Conventional Commit, such as `fix(frontend): keep the draft wh
 
 1. **Infrastructure** applies first (root, then staging), re-planned in the job.
 2. **Services** deploy as a matrix of the backend and the frontend, in parallel. Only what the change affects is built; anything unaffected is the previous commit's artifact, re-tagged, so it is not rebuilt, and an unchanged backend is not redeployed either; the frontend is always redeployed to staging so the site shows this commit ([12](decisions/0012-build-only-what-changed.md)).
-3. Every commit's backend image and frontend `dist/` are published by **commit SHA** to both staging's and prod's stores, whether or not they changed. This is what makes promotion a deploy and not a build.
+3. Every commit's backend image and frontend `dist/` are published by **commit SHA** to the artifact stores, whether or not they changed. This is what makes promotion a deploy and not a build.
 4. **Smoke** tests the live staging site. It is skipped when nothing deployable changed.
 5. **release-please** opens or updates the release PR, and `plan-prod` posts the production plan on it.
 
@@ -46,15 +46,15 @@ Title the PR as a Conventional Commit, such as `fix(frontend): keep the draft wh
 The release PR holds the changelog and the version bump. Reading its prod plan is the review for what production will receive. Merging it makes a release commit that changes only `CHANGELOG.md` and `.github/.release-please-manifest.json` ([14](decisions/0014-release-commits-have-their-own-workflow.md)). That push runs `push-release.yaml`:
 
 1. Checks that the previous commit's `push-commit.yaml` run succeeded (or `push-release.yaml`, if it was a release commit), so a release is only cut for a commit that was healthy on staging.
-2. Publishes the previous commit's artifacts under the release commit, in both environments. It builds them only if they are missing. Staging is not redeployed, because it already runs the same code, unless a missing artifact has to be built.
+2. Publishes the previous commit's artifacts under the release commit. It builds them only if they are missing. Staging is not redeployed, because it already runs the same code, unless a missing artifact has to be built.
 3. release-please creates the tag (`vMAJOR.MINOR.PATCH`) and the GitHub release.
 4. If a release was created, it calls `promote-release.yaml` with the tag and commit.
 
 `promote-release.yaml` then runs, in order:
 
 1. `terraform apply` on prod, planned in the job.
-2. The backend deploys to Cloud Run from the commit-SHA images already in prod's registry. Each image is also tagged `release-<version>`, which only protects it from cleanup ([23](decisions/0023-artifact-retention.md)).
-3. The frontend folder for that commit is fetched from prod's own bucket and deployed to Cloudflare with `config.json` written from the new backend URL.
+2. The backend deploys to Cloud Run from the commit-SHA images staging already ran. Each image is also tagged `release-<version>`, which only protects it from cleanup ([23](decisions/0023-artifact-retention.md)).
+3. The frontend folder for that commit is fetched from the bucket and deployed to Cloudflare with `config.json` written from the new backend URL.
 
 Because promote is called from `push-release.yaml`, GitHub shows its jobs inside the **Push Release** run. The **Promote Release** runs list only shows manual runs.
 
@@ -81,7 +81,7 @@ If a release's automatic promotion failed partway, for example on a flaky step, 
 
 - **`main` still has the bad code.** A rollback changes production only. Fix forward or revert on `main` and let a new release go out, or the next release will redeploy the problem. Staging is unaffected and keeps running `main`.
 - **Infrastructure rolls back too.** Step 1 applies the old tag's Terraform to prod, so a resource added since will be planned for removal. Read the plan in the run if the releases differ in infrastructure.
-- **The artifacts must still exist.** The registries are meant to keep the 30 most recent versions of each image and every `release-` tagged one, but that cleanup starts as a dry run, so nothing is deleted until it is switched on. Frontend folders in the bucket are deleted after 90 days ([23](decisions/0023-artifact-retention.md)). A recent release is safe; a very old tag may no longer have a frontend folder.
+- **The artifacts must still exist.** The registry is meant to keep the 30 most recent versions of each image and every `release-` tagged one, but that cleanup starts as a dry run, so nothing is deleted until it is switched on. Frontend folders in the bucket are deleted after 90 days ([23](decisions/0023-artifact-retention.md)). A recent release is safe; a very old tag may no longer have a frontend folder.
 - **Data is not rolled back.** Promotion redeploys code and infrastructure only. A schema or data change made by a release is not undone.
 - **Only tags of the form `vMAJOR.MINOR.PATCH` are accepted**, and the workflow fails early if the tag has no commit.
 

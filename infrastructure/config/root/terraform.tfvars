@@ -1,10 +1,9 @@
-# Replace every value here for a new repository (docs/new-repo.md). Bucket names in the three
-# terraform.tfbackend files are <project id>-terraform-state and must match.
-gcp_provider_project_id = "myapp-root"
-gcp_provider_region     = "europe-west1"
-gcp_provider_zone       = "europe-west1-b"
-gcp_project_prefix      = "myapp"
-gcp_projects            = ["stag", "prod"]
+# Replace every value here for a new repository (docs/new-repo.md). The bucket in the three
+# terraform.tfbackend files is <gcp_project_id>-terraform-state and must match.
+gcp_project_id          = "myapp"
+gcp_region              = "europe-west1"
+app_name                = "myapp"
+environments            = ["stag", "prod"]
 github_repository_owner = "your-github-user"
 github_repository_name  = "your-repo"
 
@@ -17,8 +16,7 @@ site_name = "My App"
 # cloudflare_zone    = "example.com"
 # frontend_hostnames = { stag = "staging.example.com", prod = "example.com" }
 
-# Created by hand once (Google Cloud Console > Credentials > OAuth client ID, in the root
-# project) and set here; see services/frontend/README.md. Not a secret - the ID-token flow this
+# Created by hand once (Google Cloud Console > Credentials > OAuth client ID, in the project) and set here; see services/frontend/README.md. Not a secret - the ID-token flow this
 # app uses has no client secret, and the ID itself ships in the frontend bundle and every
 # browser's network tab regardless.
 google_client_id = ""

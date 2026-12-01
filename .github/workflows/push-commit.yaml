@@ -97,8 +97,8 @@ jobs:
         uses: google-github-actions/get-secretmanager-secrets@bc9c54b29fdffb8a47776820a7d26e77b379d262 # v3.0.0
         with:
           secrets: |-
-            github_provider_token: projects/${{ vars.GCP_ROOT_PROJECT }}/secrets/github_provider_token/versions/latest
-            cloudflare_api_token: projects/${{ vars.GCP_ROOT_PROJECT }}/secrets/cloudflare_api_token/versions/latest
+            github_provider_token: projects/${{ vars.GCP_PROJECT_ID }}/secrets/github_provider_token/versions/latest
+            cloudflare_api_token: projects/${{ vars.GCP_PROJECT_ID }}/secrets/cloudflare_api_token/versions/latest
       - uses: ./.github/actions/terraform-push-commit
         with:
           terraform_directory: 'infrastructure/root'
@@ -132,15 +132,14 @@ jobs:
           TF_VAR_google_client_id: ${{ vars.GOOGLE_CLIENT_ID }}
           TF_VAR_ci_service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}
 
-  # Runs on every merge, so every commit on `main` has a commit-SHA artifact in both environments, one
-  # matrix leg each, run in parallel after infrastructure-root and -staging (a skipped one counts as
-  # passing, as it isn't affected). The legs run independently, and smoke and release-please wait for
-  # both.
+  # Runs on every merge, so every commit on `main` has a commit-SHA artifact, one matrix leg each, run
+  # in parallel after infrastructure-root and -staging (a skipped one counts as passing, as it isn't
+  # affected). The legs run independently, and smoke and release-please wait for both.
   # - backend: an unaffected image is base_sha's re-tagged, with no build and no staging deploy. A
   #   second binary under cmd/ is built from the same Dockerfile with CMD=<image> and gets a leg here.
   # - frontend: builds when affected; otherwise it publishes base_sha's folder again under this commit
   #   (or builds, if that folder has aged out). It deploys either way, so staging shows this commit.
-  #   One folder feeds both buckets and the Worker. Its steps are in the frontend-staging action.
+  #   One folder feeds the bucket and the Worker. Its steps are in the frontend-staging action.
   services:
     name: services-${{ matrix.service }}
     needs: [changed, infrastructure-root, infrastructure-staging]
@@ -164,8 +163,7 @@ jobs:
       - if: matrix.service != 'frontend'
         uses: ./.github/actions/backend-deploy
         with:
-          gcp_project_id: ${{ vars.GCP_PROJECT_PREFIX }}-stag
-          prod_project_id: ${{ vars.GCP_PROJECT_PREFIX }}-prod
+          gcp_project_id: ${{ vars.GCP_PROJECT_ID }}
           gcp_region: ${{ vars.GCP_REGION }}
           image_name: ${{ matrix.service }}
           image_tag: ${{ github.sha }}
@@ -176,11 +174,9 @@ jobs:
           reuse_from: ${{ needs.changed.outputs.frontend != 'true' && needs.changed.outputs.base_sha || '' }}
           google_client_id: ${{ vars.GOOGLE_CLIENT_ID }}
           cloudflare_account_id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          root_project_id: ${{ vars.GCP_ROOT_PROJECT }}
-          gcp_project_id: ${{ vars.GCP_PROJECT_PREFIX }}-stag
-          prod_project_id: ${{ vars.GCP_PROJECT_PREFIX }}-prod
+          gcp_project_id: ${{ vars.GCP_PROJECT_ID }}
           gcp_region: ${{ vars.GCP_REGION }}
-          worker_name: ${{ vars.GCP_PROJECT_PREFIX }}-stag
+          worker_name: ${{ vars.APP_NAME }}-stag
           site_url: ${{ vars.PRODUCTION_URL }}
           site_name: ${{ vars.SITE_NAME }}
 
@@ -228,7 +224,7 @@ jobs:
         uses: google-github-actions/get-secretmanager-secrets@bc9c54b29fdffb8a47776820a7d26e77b379d262 # v3.0.0
         with:
           secrets: |-
-            release_please_token: projects/${{ vars.GCP_ROOT_PROJECT }}/secrets/github_provider_token/versions/latest
+            release_please_token: projects/${{ vars.GCP_PROJECT_ID }}/secrets/github_provider_token/versions/latest
       - id: release
         uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
         with:
@@ -261,4 +257,4 @@ jobs:
         env:
           # Passed as in every prod plan and apply.
           TF_VAR_google_client_id: ${{ vars.GOOGLE_CLIENT_ID }}
-          TF_VAR_ci_service_account: ${{ vars.PROMOTE_SERVICE_ACCOUNT }}
+          TF_VAR_ci_service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}

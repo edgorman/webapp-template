@@ -4,8 +4,8 @@ output "backend_url" {
 }
 
 output "firestore_database" {
-  description = "Full resource name of the Firestore database"
-  value       = google_firestore_database.database.name
+  description = "This environment's Firestore database id"
+  value       = local.firestore_database
 }
 
 output "uptime_check_id" {

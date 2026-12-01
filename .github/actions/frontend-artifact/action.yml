@@ -1,5 +1,5 @@
 name: 'Frontend Artifact'
-description: 'Publishes the frontend to both environments'' buckets under the commit SHA: builds the bundle, or re-publishes the one from reuse_from when it is unchanged'
+description: 'Publishes the frontend to the frontend bucket under the commit SHA: builds the bundle, or re-publishes the one from reuse_from when it is unchanged'
 
 inputs:
   reuse_from:
@@ -10,10 +10,7 @@ inputs:
     description: 'Google OAuth 2.0 client ID, baked into a bundle that is built. Not a secret.'
     required: true
   gcp_project_id:
-    description: 'GCP project of the staging frontend bucket'
-    required: true
-  prod_project_id:
-    description: 'GCP project of the production frontend bucket'
+    description: 'GCP project of the frontend bucket'
     required: true
 
 runs:
@@ -34,5 +31,4 @@ runs:
     - uses: ./.github/actions/frontend-publish
       with:
         gcp_project_id: ${{ inputs.gcp_project_id }}
-        prod_project_id: ${{ inputs.prod_project_id }}
         sha: ${{ github.sha }}

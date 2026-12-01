@@ -1,5 +1,5 @@
 name: 'Frontend Fetch'
-description: 'Downloads a previously-published commit-SHA folder out of an environment''s frontend bucket into a local directory'
+description: 'Downloads a previously-published commit-SHA folder out of the frontend bucket into a local directory'
 
 inputs:
   gcp_project_id:

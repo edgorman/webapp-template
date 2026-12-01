@@ -1,1 +1,2 @@
-bucket = "myapp-root-terraform-state"
+bucket = "myapp-terraform-state"
+prefix = "root"

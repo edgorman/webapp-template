@@ -57,7 +57,8 @@ func run(ctx context.Context) error {
 		return err
 	}
 
-	client, err := fs.NewClient(ctx, fs.DetectProjectID)
+	// Staging and prod share a project, each with its own database (infrastructure/env/firestore.tf).
+	client, err := fs.NewClientWithDatabase(ctx, fs.DetectProjectID, envOr("FIRESTORE_DATABASE", fs.DefaultDatabaseID))
 	if err != nil {
 		return fmt.Errorf("firestore client: %w", err)
 	}

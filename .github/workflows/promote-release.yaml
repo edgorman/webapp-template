@@ -1,6 +1,6 @@
 name: 'Promote Release'
 
-# Deploys a release to production from the commit-SHA artifacts already in prod's own stores:
+# Deploys a release to production from the commit-SHA artifacts already in the stores:
 # push-release.yaml calls it when release-please cuts a release, and it is run by hand to roll back
 # (or finish a failed promotion) with an earlier release tag. Nothing is rebuilt (decisions 11, 13).
 on:
@@ -68,17 +68,17 @@ jobs:
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
         with:
           workload_identity_provider: ${{ vars.WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ vars.PROMOTE_SERVICE_ACCOUNT }}
+          service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}
       - uses: ./.github/actions/terraform-push-commit
         with:
           terraform_directory: 'infrastructure/env'
           config_directory: 'infrastructure/config/prod'
         env:
           TF_VAR_google_client_id: ${{ vars.GOOGLE_CLIENT_ID }}
-          TF_VAR_ci_service_account: ${{ vars.PROMOTE_SERVICE_ACCOUNT }}
+          TF_VAR_ci_service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}
 
-  # Step 2: deploy the commit-SHA image already in prod's registry, one leg per image (a second binary
-  # under cmd/ adds one). It reads nothing from staging.
+  # Step 2: deploy the commit-SHA image staging ran, one leg per image (a second binary under cmd/
+  # adds one).
   services:
     name: services-${{ matrix.service }}
     needs: [target, infrastructure-prod]
@@ -91,7 +91,7 @@ jobs:
       contents: read
       id-token: write
     env:
-      IMAGE: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_PREFIX }}-prod/backend/${{ matrix.service }}
+      IMAGE: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/backend/${{ matrix.service }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -100,7 +100,7 @@ jobs:
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
         with:
           workload_identity_provider: ${{ vars.WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ vars.PROMOTE_SERVICE_ACCOUNT }}
+          service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}
       # The release-<version> tag is for retention only (decision 23); the deploy goes by commit SHA.
       - name: Tag the image with its release
         env:
@@ -109,12 +109,12 @@ jobs:
         run: gcloud artifacts docker tags add "$IMAGE:$SHA" "$IMAGE:release-$RELEASE" --quiet
       - uses: ./.github/actions/backend-cloudrun-deploy
         with:
-          gcp_project_id: '${{ vars.GCP_PROJECT_PREFIX }}-prod'
+          gcp_project_id: '${{ vars.GCP_PROJECT_ID }}'
           gcp_region: '${{ vars.GCP_REGION }}'
           service_name: '${{ matrix.service }}-prod'
           image: '${{ env.IMAGE }}:${{ needs.target.outputs.sha }}'
 
-  # Step 3, once the backend is live: fetch the commit-SHA folder from prod's own bucket and deploy
+  # Step 3, once the backend is live: fetch the commit-SHA folder from the bucket and deploy
   # it, with config.json written from the backend's URL.
   services-frontend:
     needs: [target, infrastructure-prod, services]
@@ -130,30 +130,30 @@ jobs:
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
         with:
           workload_identity_provider: ${{ vars.WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ vars.PROMOTE_SERVICE_ACCOUNT }}
+          service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}
       - id: secrets
         uses: google-github-actions/get-secretmanager-secrets@bc9c54b29fdffb8a47776820a7d26e77b379d262 # v3.0.0
         with:
           secrets: |-
-            cloudflare_api_token: projects/${{ vars.GCP_ROOT_PROJECT }}/secrets/cloudflare_api_token/versions/latest
+            cloudflare_api_token: projects/${{ vars.GCP_PROJECT_ID }}/secrets/cloudflare_api_token/versions/latest
       - id: backend
         name: Get Backend URL
         shell: bash
         run: |
           URL=$(gcloud run services describe backend-prod \
             --region=${{ vars.GCP_REGION }} \
-            --project=${{ vars.GCP_PROJECT_PREFIX }}-prod \
+            --project=${{ vars.GCP_PROJECT_ID }} \
             --format='value(status.url)')
           test -n "$URL" || { echo '::error::backend-prod URL not found'; exit 1; }
           echo "backend_url=$URL" >> "$GITHUB_OUTPUT"
       - uses: ./.github/actions/frontend-fetch
         with:
-          gcp_project_id: '${{ vars.GCP_PROJECT_PREFIX }}-prod'
+          gcp_project_id: '${{ vars.GCP_PROJECT_ID }}'
           sha: ${{ needs.target.outputs.sha }}
       - uses: ./.github/actions/frontend-deploy
         with:
           cloudflare_api_token: ${{ steps.secrets.outputs.cloudflare_api_token }}
-          cloudflare_project_name: '${{ vars.GCP_PROJECT_PREFIX }}-prod'
+          cloudflare_project_name: '${{ vars.APP_NAME }}-prod'
           cloudflare_account_id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           backend_url: ${{ steps.backend.outputs.backend_url }}
           version: ${{ needs.target.outputs.tag }}

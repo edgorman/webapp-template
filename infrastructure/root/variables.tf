@@ -1,29 +1,28 @@
-variable "gcp_provider_project_id" {
-  description = "The id of the root GCP project, created by hand before the first apply (docs/new-repo.md)"
+variable "gcp_project_id" {
+  description = "The id of the app's GCP project, created by hand before the first apply (docs/new-repo.md). Both environments live in it."
   type        = string
 }
 
-variable "gcp_provider_region" {
-  description = "The region of the root GCP project"
+variable "gcp_region" {
+  description = "The region every regional resource is created in"
   type        = string
   default     = "europe-west1"
 }
 
-variable "gcp_provider_zone" {
-  description = "The zone of the root GCP project"
-  type        = string
-  default     = "europe-west1-b"
-}
-
-variable "gcp_project_prefix" {
-  description = "The prefix used for the environment GCP project ids"
+variable "app_name" {
+  description = "Short name of the app (lowercase, hyphens). The Cloudflare Workers are <app_name>-<environment>."
   type        = string
 }
 
-variable "gcp_projects" {
-  description = "The environment GCP projects to create, in addition to root"
+variable "environments" {
+  description = "The environments sharing the project. prod is the one whose Firestore database is (default) (firestore.tf)."
   type        = list(string)
   default     = ["stag", "prod"]
+
+  validation {
+    condition     = contains(var.environments, "prod")
+    error_message = "environments must include prod."
+  }
 }
 
 variable "github_provider_token" {
@@ -48,7 +47,7 @@ variable "cloudflare_account_id" {
 }
 
 variable "cloudflare_api_token" {
-  description = "API token granting CI/CD access to the Cloudflare account. Passed by hand at bootstrap only; deploy and promote source it from Secret Manager after (see gcp_secret.tf)."
+  description = "API token granting CI/CD access to the Cloudflare account. Passed by hand at bootstrap only; deploy sources it from Secret Manager after (see gcp_secret.tf)."
   type        = string
   sensitive   = true
 }
@@ -77,13 +76,13 @@ variable "frontend_hostnames" {
 }
 
 variable "backend_registry_keep_count" {
-  description = "How many of the most recent Artifact Registry versions the backend repository keeps in each environment's registry; everything older is deleted by the repository's cleanup_policies. See the Artifact Stores section of infrastructure/AGENTS.md for how this number was chosen."
+  description = "How many of the most recent Artifact Registry versions the backend repository keeps; everything older is deleted by the repository's cleanup_policies. See the Artifact Stores section of infrastructure/AGENTS.md for how this number was chosen."
   type        = number
   default     = 30
 }
 
 variable "frontend_retention_days" {
-  description = "How many days a commit-SHA folder survives in the frontend bucket in each environment's bucket before the bucket's lifecycle rule deletes it. See the Artifact Stores section of infrastructure/AGENTS.md for how this number was chosen."
+  description = "How many days a commit-SHA folder survives in the frontend bucket before the bucket's lifecycle rule deletes it. See the Artifact Stores section of infrastructure/AGENTS.md for how this number was chosen."
   type        = number
   default     = 90
 }

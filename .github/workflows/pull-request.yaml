@@ -208,7 +208,7 @@ jobs:
         env:
           # One client ID, defined in infrastructure/root, serves every environment.
           TF_VAR_google_client_id: ${{ vars.GOOGLE_CLIENT_ID }}
-          TF_VAR_ci_service_account: ${{ vars.PROMOTE_SERVICE_ACCOUNT }}
+          TF_VAR_ci_service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}
 
 
   # The one check this workflow requires (.github/settings.yml). The jobs above are skipped when a

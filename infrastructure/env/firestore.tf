@@ -1,33 +1,9 @@
-resource "google_project_service" "firestore" {
-  project = var.gcp_project_id
-  service = "firestore.googleapis.com"
+# This environment's Firestore database is created by infrastructure/root (firestore.tf), so prod's
+# is created first and keeps the free tier; prod's is (default) and every other is named after its
+# environment.
+locals {
+  firestore_database = var.environment == "prod" ? "(default)" : var.environment
 }
-
-resource "google_firestore_database" "database" {
-  provider = google.quota
-
-  depends_on = [google_project_service.firestore]
-
-  project     = var.gcp_project_id
-  name        = "(default)"
-  location_id = var.gcp_region
-  type        = "FIRESTORE_NATIVE"
-
-  # Every record the backend keeps lives here, and prod applies run with -auto-approve on promotion
-  # and rollback, so nothing a plan proposes may delete it: prevent_destroy fails any plan
-  # that would replace it, delete protection stops a delete outside Terraform, ABANDON leaves the
-  # database in place if it is ever dropped from state, and PITR keeps 7 days to restore from.
-  delete_protection_state           = "DELETE_PROTECTION_ENABLED"
-  point_in_time_recovery_enablement = "POINT_IN_TIME_RECOVERY_ENABLED"
-  deletion_policy                   = "ABANDON"
-
-  lifecycle {
-    prevent_destroy = true
-  }
-}
-
-# No security rules are deployed deliberately: the backend is the only client and decides access
-# itself, and with no ruleset released the client SDKs cannot reach the database at all.
 
 # NoteRepository.List (services/backend/internal/repository/firestore/note.go) pages the "notes"
 # collection ordered by createdAt. A signed-in caller's feed is a Firestore OR query (public, or
@@ -35,7 +11,7 @@ resource "google_firestore_database" "database" {
 # orders by, so each needs a composite index. A new collection queried the same way needs the same.
 resource "google_firestore_index" "notes_by_visibility_and_created_at" {
   project    = var.gcp_project_id
-  database   = google_firestore_database.database.name
+  database   = local.firestore_database
   collection = "notes"
 
   fields {
@@ -50,7 +26,7 @@ resource "google_firestore_index" "notes_by_visibility_and_created_at" {
 
 resource "google_firestore_index" "notes_by_owner_and_created_at" {
   project    = var.gcp_project_id
-  database   = google_firestore_database.database.name
+  database   = local.firestore_database
   collection = "notes"
 
   fields {

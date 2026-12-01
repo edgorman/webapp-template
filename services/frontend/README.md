@@ -60,9 +60,8 @@ sign-out isn't undone by either layer on the next load.
 Follow [Get your Google API client ID](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid):
 
 1. Open the [credentials page](https://console.cloud.google.com/apis/credentials)
-   for your root GCP project — the client ID is defined once in
-   `infrastructure/root` and reused by every environment, so it belongs there
-   rather than in the stag/prod projects.
+   for the app's GCP project — the client ID is defined once in
+   `infrastructure/root` and reused by every environment.
 2. Configure the OAuth consent screen if you haven't already.
 3. **Create Credentials → OAuth client ID → Web application**.
 4. Add every frontend URL that renders the button under **Authorized JavaScript

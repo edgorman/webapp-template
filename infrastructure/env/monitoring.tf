@@ -3,17 +3,10 @@
 # showing all of it. Shared by both environments, so staging and prod are watched the same way and a policy that turns out to
 # be noisy is discovered in staging first.
 
-resource "google_project_service" "monitoring" {
-  project = var.gcp_project_id
-  service = "monitoring.googleapis.com"
-}
-
 # Where every alert in this file is sent. One channel per address rather than one channel holding
 # several: a channel is what a policy references, so keeping them separate is what lets a future
 # policy notify a subset without a second channel being created for the same address.
 resource "google_monitoring_notification_channel" "email" {
-  depends_on = [google_project_service.monitoring]
-
   for_each = toset(var.alert_notification_emails)
 
   project      = var.gcp_project_id
@@ -35,8 +28,6 @@ locals {
 
 # Polls /health from Google's checker regions. This exercises the Debug Endpoint Contract.
 resource "google_monitoring_uptime_check_config" "backend_health" {
-  depends_on = [google_project_service.monitoring]
-
   project      = var.gcp_project_id
   display_name = "backend-${var.environment} health"
   timeout      = "10s"
@@ -136,8 +127,6 @@ resource "google_monitoring_alert_policy" "backend_uptime" {
 # Cloud Run counts every response by class, so 5xx is measured here rather than derived from logs -
 # there is no log-based metric to define and keep in step with the handlers.
 resource "google_monitoring_alert_policy" "backend_error_rate" {
-  depends_on = [google_project_service.monitoring]
-
   project      = var.gcp_project_id
   display_name = "backend-${var.environment} is returning 5xx responses"
   combiner     = "OR"
@@ -195,8 +184,6 @@ resource "google_monitoring_alert_policy" "backend_error_rate" {
 # threshold is set well above a cold start: the service scales to zero, so the first request after
 # an idle spell legitimately takes seconds and alerting under that would page for normal behaviour.
 resource "google_monitoring_alert_policy" "backend_latency" {
-  depends_on = [google_project_service.monitoring]
-
   project      = var.gcp_project_id
   display_name = "backend-${var.environment} is responding slowly"
   combiner     = "OR"
@@ -252,8 +239,6 @@ resource "google_monitoring_alert_policy" "backend_latency" {
 # is high on purpose - a 404 from a mistyped or stale link is ordinary traffic and alerting on a
 # handful of them would teach the recipient to ignore this alert.
 resource "google_monitoring_alert_policy" "backend_client_errors" {
-  depends_on = [google_project_service.monitoring]
-
   project      = var.gcp_project_id
   display_name = "backend-${var.environment} is returning a spike of 4xx responses"
   combiner     = "OR"
@@ -309,8 +294,6 @@ resource "google_monitoring_alert_policy" "backend_client_errors" {
 # caller (internal/service/ratelimit.go), so any real number of them means someone is sending far
 # more than a person at an editor or a reader on a page does.
 resource "google_monitoring_alert_policy" "backend_rate_limited" {
-  depends_on = [google_project_service.monitoring]
-
   project      = var.gcp_project_id
   display_name = "backend-${var.environment} is rate limiting callers"
   combiner     = "OR"
@@ -365,8 +348,6 @@ resource "google_monitoring_alert_policy" "backend_rate_limited" {
 
 # One place each alert above can be clicked through to, showing the same signals side by side.
 resource "google_monitoring_dashboard" "backend" {
-  depends_on = [google_project_service.monitoring]
-
   project = var.gcp_project_id
   dashboard_json = jsonencode({
     displayName = "backend-${var.environment}"
