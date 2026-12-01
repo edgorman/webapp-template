@@ -23,6 +23,10 @@ inputs:
     description: 'Release tag written into config.json for the app to display and link to its GitHub release (see .github/AGENTS.md) - on staging the short commit SHA (staging runs a commit, not a release), on production the tag actually promoted. Omit to leave it out of config.json.'
     required: false
     default: ''
+  commit:
+    description: 'Commit SHA being deployed, recorded as the Worker version''s message. Defaults to the workflow''s commit.'
+    required: false
+    default: ${{ github.sha }}
   environment:
     description: 'Environment name written into config.json - "staging" or "production" (see .github/AGENTS.md). Omit to leave it out of config.json.'
     required: false
@@ -63,7 +67,8 @@ runs:
           > "$CONFIG_PATH"
 
     # `--name` is how one bundle serves every environment: wrangler.jsonc carries a placeholder and
-    # the deploy names the Worker Terraform created for this environment.
+    # the deploy names the Worker Terraform created for this environment. `--tag` and `--message`
+    # label the version in Cloudflare's deployment list with what config.json shows and its commit.
     - name: Deploy to Cloudflare Workers
       uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
       with:
@@ -72,4 +77,4 @@ runs:
         workingDirectory: services/frontend
         # renovate: datasource=npm depName=wrangler
         wranglerVersion: '4.163.0'
-        command: deploy --name ${{ inputs.cloudflare_project_name }} --assets ${{ inputs.dist_directory }}
+        command: deploy --name ${{ inputs.cloudflare_project_name }} --assets ${{ inputs.dist_directory }} --message ${{ inputs.commit }}${{ inputs.version != '' && format(' --tag {0}', inputs.version) || '' }}

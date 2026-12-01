@@ -157,6 +157,7 @@ jobs:
           cloudflare_account_id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           backend_url: ${{ steps.backend.outputs.backend_url }}
           version: ${{ needs.target.outputs.tag }}
+          commit: ${{ needs.target.outputs.sha }}
           environment: 'production'
           site_url: ${{ vars.PRODUCTION_URL }}
           site_name: ${{ vars.SITE_NAME }}
