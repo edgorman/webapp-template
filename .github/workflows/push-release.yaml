@@ -35,7 +35,13 @@ jobs:
     permissions:
       contents: read
       actions: read
+    outputs:
+      matrix: ${{ steps.services.outputs.matrix }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # Every image (services.auto.tfvars.json, decision 25) and the frontend, as `artifacts`' matrix.
+      - id: services
+        run: echo "matrix=$(jq -c '.services | keys + ["frontend"]' infrastructure/env/services.auto.tfvars.json)" >> "$GITHUB_OUTPUT"
       - name: Require the previous commit's run to have succeeded
         env:
           GH_TOKEN: ${{ github.token }}
@@ -61,7 +67,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [backend, frontend]
+        service: ${{ fromJSON(needs.previous-commit.outputs.matrix) }}
     runs-on: ubuntu-latest
     permissions:
       contents: read

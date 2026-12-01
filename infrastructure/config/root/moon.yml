@@ -11,6 +11,8 @@ tasks:
       - 'terraform.tfbackend'
       - 'terraform.tfvars'
       - 'project://infra-root'
+      # Read by root for the registry's per-image cleanup policies.
+      - '/infrastructure/env/services.auto.tfvars.json'
       - '/.github/actions/terraform-pull-request/**/*'
       - '/.github/workflows/pull-request.yaml'
     options:
@@ -24,6 +26,8 @@ tasks:
       - 'terraform.tfbackend'
       - 'terraform.tfvars'
       - 'project://infra-root'
+      # Read by root for the registry's per-image cleanup policies.
+      - '/infrastructure/env/services.auto.tfvars.json'
       - '/.github/actions/terraform-push-commit/**/*'
       - '/.github/workflows/push-commit.yaml'
     options:

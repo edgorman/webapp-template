@@ -37,6 +37,7 @@ jobs:
     outputs:
       tag: ${{ steps.target.outputs.tag }}
       sha: ${{ steps.target.outputs.sha }}
+      services: ${{ steps.target.outputs.services }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -52,6 +53,9 @@ jobs:
           test -n "$sha" || { echo "::error::No commit for tag $TAG."; exit 1; }
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          # The services that release ran (decision 25), so a rollback deploys its own list.
+          services=$(git show "$sha:infrastructure/env/services.auto.tfvars.json" | jq -c '.services | keys')
+          echo "services=$services" >> "$GITHUB_OUTPUT"
 
   # Step 1: infra applies before any service is touched, re-planned in the job (decision 16).
   infrastructure-prod:
@@ -77,15 +81,15 @@ jobs:
           TF_VAR_google_client_id: ${{ vars.GOOGLE_CLIENT_ID }}
           TF_VAR_ci_service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}
 
-  # Step 2: deploy the commit-SHA image staging ran, one leg per image (a second binary under cmd/
-  # adds one).
+  # Step 2: deploy the commit-SHA image staging ran, one leg per service in that release's
+  # services.auto.tfvars.json.
   services:
     name: services-${{ matrix.service }}
     needs: [target, infrastructure-prod]
     strategy:
       fail-fast: false
       matrix:
-        service: [backend]
+        service: ${{ fromJSON(needs.target.outputs.services) }}
     runs-on: ubuntu-latest
     permissions:
       contents: read

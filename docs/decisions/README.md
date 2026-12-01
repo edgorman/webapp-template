@@ -30,3 +30,4 @@ These records hold for any repository made from this template. Edit one in place
 | [22](0022-artifact-stores-are-created-by-root.md) | Artifact stores are created by root, one set for every environment | infrastructure |
 | [23](0023-artifact-retention.md) | Artifact retention keeps recent merges and every release | infrastructure |
 | [24](0024-monitoring-on-cloud-run-metrics.md) | Monitoring watches Cloud Run's own metrics | infrastructure |
+| [25](0025-one-list-of-services.md) | One list of services drives Terraform and CI | infrastructure |

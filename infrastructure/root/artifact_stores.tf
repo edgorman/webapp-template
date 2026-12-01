@@ -3,6 +3,11 @@
 # so they live here and exist before anything is pushed (decision 22, docs/decisions). A new store
 # any merge writes to belongs here too.
 
+# The services infrastructure/env runs, each an image here (decision 25, docs/decisions).
+locals {
+  services = jsondecode(file("${path.module}/../env/services.auto.tfvars.json")).services
+}
+
 # Every merge writes a commit-SHA image here, so the registry grows with merges. The cleanup_policies below are Artifact
 # Registry's standard "keep only the N most recent": the KEEP policies pin the most recent
 # backend_registry_keep_count versions regardless of age (plus every release-tagged image), and the
@@ -23,15 +28,20 @@ resource "google_artifact_registry_repository" "backend" {
 
   cleanup_policy_dry_run = true
 
-  # One KEEP policy per image, so each keeps its own backend_registry_keep_count versions however
-  # the count is applied across packages. A second image under cmd/ gets its own copy.
-  cleanup_policies {
-    id     = "keep-minimum-versions"
-    action = "KEEP"
+  # One KEEP policy per image (each service in infrastructure/env/services.auto.tfvars.json), so
+  # each keeps its own backend_registry_keep_count versions however the count is applied across
+  # packages.
+  dynamic "cleanup_policies" {
+    for_each = local.services
 
-    most_recent_versions {
-      package_name_prefixes = ["backend"]
-      keep_count            = var.backend_registry_keep_count
+    content {
+      id     = "keep-${cleanup_policies.key}"
+      action = "KEEP"
+
+      most_recent_versions {
+        package_name_prefixes = [cleanup_policies.key]
+        keep_count            = var.backend_registry_keep_count
+      }
     }
   }
 

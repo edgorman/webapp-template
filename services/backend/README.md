@@ -122,7 +122,7 @@ whatever the client chose to send, so metering the leftmost entry would let a ca
 limit with a random header per request. A refused request is a `429` with a `Retry-After` header.
 
 Buckets live in the memory of one process, so these are per-*instance* budgets. Terraform therefore
-caps Cloud Run at one instance (`backend_max_instances`, `infrastructure/env/variables.tf`); move the
+caps Cloud Run at one instance (`max_instances` in `infrastructure/env/services.auto.tfvars.json`); move the
 counters to a store every instance shares before raising it.
 
 ## Development

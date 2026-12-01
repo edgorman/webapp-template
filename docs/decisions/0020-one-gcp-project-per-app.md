@@ -16,5 +16,5 @@ Each app used to take three GCP projects (root, staging, prod). Projects are cap
 
 - A new app costs one project. Deleting an app is deleting its project.
 - The boundary between staging and prod is IAM on named resources, not a project. The apply identity can change both ([21](0021-plan-and-apply-identities.md)).
-- Quotas are shared: a staging load test can use prod's Cloud Run, Firestore or API quota. `backend_max_instances` bounds each service.
+- Quotas are shared: a staging load test can use prod's Cloud Run, Firestore or API quota. Each service's `max_instances` bounds it ([25](0025-one-list-of-services.md)).
 - Costs land on one bill; filter by resource name or label to split them.

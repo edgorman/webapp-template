@@ -38,6 +38,7 @@ jobs:
       frontend: ${{ steps.base.outputs.base == '' || fromJSON(steps.affected.outputs.affected || '{}').frontend }}
       deployable: ${{ steps.base.outputs.base == '' || fromJSON(steps.affected.outputs.affected || '{}').deployable }}
       base_sha: ${{ steps.base.outputs.base_sha }}
+      matrix: ${{ steps.services.outputs.matrix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -67,6 +68,9 @@ jobs:
             echo "Diffing against $base"
             echo "base_sha=$(git rev-list -n 1 "$base")" >> "$GITHUB_OUTPUT"
           fi
+      # Every image (services.auto.tfvars.json, decision 25) and the frontend, as `services`' matrix.
+      - id: services
+        run: echo "matrix=$(jq -c '.services | keys + ["frontend"]' infrastructure/env/services.auto.tfvars.json)" >> "$GITHUB_OUTPUT"
       - id: affected
         if: steps.base.outputs.base != ''
         uses: ./.github/actions/moon-affected
@@ -134,9 +138,10 @@ jobs:
 
   # Runs on every merge, so every commit on `main` has a commit-SHA artifact, one matrix leg each, run
   # in parallel after infrastructure-root and -staging (a skipped one counts as passing, as it isn't
-  # affected). The legs run independently, and smoke and release-please wait for both.
-  # - backend: an unaffected image is base_sha's re-tagged, with no build and no staging deploy. A
-  #   second binary under cmd/ is built from the same Dockerfile with CMD=<image> and gets a leg here.
+  # affected). The legs run independently, and smoke and release-please wait for all of them.
+  # - each service in services.auto.tfvars.json: its binary under services/backend/cmd/, built from
+  #   the one Dockerfile with CMD=<service>. When the backend module is unaffected, the image is
+  #   base_sha's re-tagged, with no build and no staging deploy (a new service has none, so builds).
   # - frontend: builds when affected; otherwise it publishes base_sha's folder again under this commit
   #   (or builds, if that folder has aged out). It deploys either way, so staging shows this commit.
   #   One folder feeds the bucket and the Worker. Its steps are in the frontend-staging action.
@@ -147,7 +152,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [backend, frontend]
+        service: ${{ fromJSON(needs.changed.outputs.matrix) }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -167,7 +172,7 @@ jobs:
           gcp_region: ${{ vars.GCP_REGION }}
           image_name: ${{ matrix.service }}
           image_tag: ${{ github.sha }}
-          reuse_from: ${{ needs.changed.outputs[matrix.service] != 'true' && needs.changed.outputs.base_sha || '' }}
+          reuse_from: ${{ needs.changed.outputs.backend != 'true' && needs.changed.outputs.base_sha || '' }}
       - if: matrix.service == 'frontend'
         uses: ./.github/actions/frontend-staging
         with:

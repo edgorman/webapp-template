@@ -1,6 +1,6 @@
-output "backend_url" {
-  description = "Public URL of the deployed Cloud Run backend service"
-  value       = google_cloud_run_v2_service.backend.uri
+output "service_urls" {
+  description = "Public URL of each Cloud Run service"
+  value       = { for name, service in google_cloud_run_v2_service.service : name => service.uri }
 }
 
 output "firestore_database" {
@@ -8,16 +8,16 @@ output "firestore_database" {
   value       = local.firestore_database
 }
 
-output "uptime_check_id" {
-  description = "Id of the uptime check polling the backend's /health endpoint"
-  value       = google_monitoring_uptime_check_config.backend_health.uptime_check_id
+output "uptime_check_ids" {
+  description = "Id of the uptime check polling each public service's /health endpoint"
+  value       = { for name, check in google_monitoring_uptime_check_config.health : name => check.uptime_check_id }
 }
 
 output "alert_policy_names" {
-  description = "Full resource names of the monitoring alert policies watching the backend"
-  value = {
-    uptime     = google_monitoring_alert_policy.backend_uptime.name
-    error_rate = google_monitoring_alert_policy.backend_error_rate.name
-    latency    = google_monitoring_alert_policy.backend_latency.name
-  }
+  description = "Full resource names of the monitoring alert policies watching the services"
+  value = merge(
+    { for name, policy in google_monitoring_alert_policy.uptime : "${name}-uptime" => policy.name },
+    { for name, policy in google_monitoring_alert_policy.latency : "${name}-latency" => policy.name },
+    { for key, policy in google_monitoring_alert_policy.request_count : key => policy.name },
+  )
 }

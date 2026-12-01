@@ -6,6 +6,8 @@ Terraform roots: `env` (applied per environment from `config/staging` and `confi
 
 - An app is one GCP project shared by staging and prod. Every per-environment resource carries its environment in its name (`backend-stag`), each environment has its own Firestore database (prod's is `(default)`), and a runtime identity's data access is conditioned on its own database. Env Terraform never enables an API ([20](../docs/decisions/0020-one-gcp-project-per-app.md)).
 
+- Every Cloud Run service is an entry in `env/services.auto.tfvars.json`; `env`, `root` and the workflows all read it, so nothing else lists services by name ([25](../docs/decisions/0025-one-list-of-services.md)).
+
 ### Root Environment
 
 - `infrastructure/root` owns the project, its APIs, the state bucket (a prefix per root and environment), the Firestore databases, the artifact stores, the WIF pool and identities, the secrets, the Cloudflare Workers and domains, and the GitHub Actions variables the workflows read. Its first apply is the only manual one (`docs/new-repo.md`); everything after goes through CI ([20](../docs/decisions/0020-one-gcp-project-per-app.md)).

@@ -1,16 +1,23 @@
-# Dedicated runtime identity scoped to this environment's Firestore database alone, not the default
-# compute service account. Both environments share the project, so the condition is what keeps
-# staging's backend out of prod's data (decision 20).
-resource "google_service_account" "backend_runtime" {
+# One Cloud Run service per entry in var.services (services.auto.tfvars.json), each named
+# <name>-<environment> with its own runtime identity (decision 25, docs/decisions).
+
+# A dedicated runtime identity per service, not the default compute service account. Both
+# environments share the project, so its Firestore access is conditioned on this environment's
+# database alone, which keeps staging out of prod's data (decision 20).
+resource "google_service_account" "runtime" {
+  for_each = var.services
+
   project      = var.gcp_project_id
-  account_id   = "backend-${var.environment}"
-  display_name = "Backend Cloud Run runtime (${var.environment})"
+  account_id   = "${each.key}-${var.environment}"
+  display_name = "${each.key} Cloud Run runtime (${var.environment})"
 }
 
-resource "google_project_iam_member" "backend_runtime_datastore_user" {
+resource "google_project_iam_member" "runtime_datastore_user" {
+  for_each = { for name, service in var.services : name => service if service.firestore }
+
   project = var.gcp_project_id
   role    = "roles/datastore.user"
-  member  = "serviceAccount:${google_service_account.backend_runtime.email}"
+  member  = "serviceAccount:${google_service_account.runtime[each.key].email}"
 
   condition {
     title      = "${var.environment}-database-only"
@@ -18,16 +25,20 @@ resource "google_project_iam_member" "backend_runtime_datastore_user" {
   }
 }
 
-# CI needs actAs to attach this service account below; no role in github_cicd.tf covers it.
-resource "google_service_account_iam_member" "backend_runtime_actas" {
-  service_account_id = google_service_account.backend_runtime.name
+# CI needs actAs to attach each service account below; no role in github_cicd.tf covers it.
+resource "google_service_account_iam_member" "runtime_actas" {
+  for_each = var.services
+
+  service_account_id = google_service_account.runtime[each.key].name
   role               = "roles/iam.serviceAccountUser"
   member             = "serviceAccount:${var.ci_service_account}"
 }
 
-resource "google_cloud_run_v2_service" "backend" {
+resource "google_cloud_run_v2_service" "service" {
+  for_each = var.services
+
   project  = var.gcp_project_id
-  name     = "backend-${var.environment}"
+  name     = "${each.key}-${var.environment}"
   location = var.gcp_region
   ingress  = "INGRESS_TRAFFIC_ALL"
 
@@ -36,15 +47,14 @@ resource "google_cloud_run_v2_service" "backend" {
   }
 
   template {
-    service_account = google_service_account.backend_runtime.email
+    service_account = google_service_account.runtime[each.key].email
 
-    # Capped to match the in-memory rate limiter; see var.backend_max_instances.
     scaling {
-      max_instance_count = var.backend_max_instances
+      max_instance_count = each.value.max_instances
     }
 
     containers {
-      image = var.backend_initial_image
+      image = var.initial_image
 
       ports {
         container_port = 8080
@@ -82,11 +92,14 @@ resource "google_cloud_run_v2_service" "backend" {
   }
 }
 
-# Public API called directly from the browser, so it's deliberately open rather than invoker-restricted.
+# A public service is called directly from the browser, so it's deliberately open rather than
+# invoker-restricted.
 resource "google_cloud_run_v2_service_iam_member" "public" {
-  project  = google_cloud_run_v2_service.backend.project
-  location = google_cloud_run_v2_service.backend.location
-  name     = google_cloud_run_v2_service.backend.name
+  for_each = { for name, service in var.services : name => service if service.public }
+
+  project  = google_cloud_run_v2_service.service[each.key].project
+  location = google_cloud_run_v2_service.service[each.key].location
+  name     = google_cloud_run_v2_service.service[each.key].name
   role     = "roles/run.invoker"
   member   = "allUsers"
 }

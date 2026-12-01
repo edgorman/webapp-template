@@ -17,9 +17,9 @@ The Go API on Cloud Run. `README.md` here has the API, configuration, how to run
 ## Rate Limiting
 
 - Every route is behind the per-IP budget, and every write behind the per-account one. A route that calls something paid gets its own, tighter budget.
-- Rate-limit buckets are per instance, so Cloud Run is capped at one (`backend_max_instances` in `infrastructure/env/variables.tf`). Move the counters to a shared store before raising the cap.
+- Rate-limit buckets are per instance, so Cloud Run is capped at one (`max_instances` in `infrastructure/env/services.auto.tfvars.json`). Move the counters to a shared store before raising the cap.
 
 ## Container image
 
 - `services/backend:image` builds the Dockerfile with `COMMIT_SHA`; CI builds it on every PR but only publishes on merge ([6](../../docs/decisions/0006-hand-declared-moon-graph.md)).
-- A second binary goes under `cmd/`, built from the same Dockerfile with `CMD=<name>`, as its own moon project, an image matrix leg in `push-commit.yaml` and `push-release.yaml`, and a `publish` marker ([6](../../docs/decisions/0006-hand-declared-moon-graph.md), [12](../../docs/decisions/0012-build-only-what-changed.md)).
+- A second binary goes under `cmd/<name>/`, built from the same Dockerfile with `CMD=<name>`, plus an entry in `infrastructure/env/services.auto.tfvars.json`; Terraform and the workflows take it from there. It serves `/health` with the debug contract ([25](../../docs/decisions/0025-one-list-of-services.md)).

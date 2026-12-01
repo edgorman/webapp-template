@@ -16,7 +16,7 @@ Claude Code reads these files through its built-in [`agents-md`](https://github.
 A trunk-based monorepo: a static frontend, containerized backend services, Terraform and repository governance in one place.
 
 - `infrastructure/` - Terraform. `env` is applied per environment with `config/staging` and `config/prod`; `root` holds shared, bootstrapped resources.
-- `services/backend/` - Go API for Cloud Run: sign-in, profiles and an example `notes` resource to copy. A second binary goes under `cmd/`, as its own moon project, image and service.
+- `services/backend/` - Go API for Cloud Run: sign-in, profiles and an example `notes` resource to copy. A second binary goes under `cmd/` and gets a line in `infrastructure/env/services.auto.tfvars.json`, which makes it an image and a Cloud Run service.
 - `services/frontend/` - Vite/React app on Cloudflare Workers (static assets).
 - `packages/api/` - the OpenAPI contract both services generate from.
 - `.github/` - workflows, composite actions (`actions/`), and `settings.yml` (repository settings and branch protection, applied by the Probot Settings app).

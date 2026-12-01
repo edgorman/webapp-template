@@ -40,7 +40,7 @@ locals {
   #   projectIamAdmin     editor excludes IAM management, which this root's own applies need.
   #   run.admin           the public-invoker binding in env/cloud_run.tf needs run.services.setIamPolicy.
   #   datastore.admin     google_firestore_database needs datastore.databases.create.
-  #   serviceAccountAdmin backend_runtime_actas in env/cloud_run.tf needs iam.serviceAccounts.setIamPolicy.
+  #   serviceAccountAdmin runtime_actas in env/cloud_run.tf needs iam.serviceAccounts.setIamPolicy.
   #   artifactregistry.admin / storage.admin  the repository and bucket bindings in artifact_stores.tf
   #                       need setIamPolicy, which editor excludes (repoAdmin is not enough).
   apply_roles = [
