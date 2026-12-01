@@ -6,13 +6,16 @@
   "name": "app",
   "main": "worker/index.js",
   "compatibility_date": "2026-11-01",
+  // Matches subdomain.previews_enabled in cloudflare_workers.tf: no per-version URLs.
+  "preview_urls": false,
   "assets": {
     "directory": "dist",
     "binding": "ASSETS",
     // Unknown paths get the SPA shell, so client-side routes survive a reload.
     "not_found_handling": "single-page-application",
-    // The Worker sees every request, so it can mark non-production hosts noindex and serve
-    // robots.txt, the sitemap and note metadata before the assets do.
-    "run_worker_first": true
+    // The Worker sees every page request, so it can mark non-production hosts noindex and serve
+    // robots.txt, the sitemap and note metadata before the assets do. Vite's hashed bundles under
+    // /assets/ skip it: asset-only requests are free and never count against the Worker's limits.
+    "run_worker_first": ["/*", "!/assets/*"]
   }
 }
