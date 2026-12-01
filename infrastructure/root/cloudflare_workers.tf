@@ -8,8 +8,11 @@ resource "cloudflare_worker" "frontend" {
   account_id = var.cloudflare_account_id
   name       = "${var.app_name}-${each.key}"
 
+  # Version URLs off: every uploaded version would otherwise stay live at its own workers.dev
+  # address. wrangler.jsonc's preview_urls says the same, so neither undoes the other.
   subdomain = {
-    enabled = true
+    enabled          = true
+    previews_enabled = false
   }
 }
 
