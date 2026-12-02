@@ -14,7 +14,7 @@ resource "google_project_iam_member" "backend_runtime_datastore_user" {
 
   condition {
     title      = "${var.environment}-database-only"
-    expression = "resource.name == \"projects/${var.gcp_project_id}/databases/${local.firestore_database}\""
+    expression = "resource.name == \"projects/${var.gcp_project_id}/databases/${var.environment}\""
   }
 }
 
@@ -67,7 +67,7 @@ resource "google_cloud_run_v2_service" "backend" {
 
       env {
         name  = "FIRESTORE_DATABASE"
-        value = local.firestore_database
+        value = var.environment
       }
     }
   }

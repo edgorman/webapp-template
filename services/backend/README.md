@@ -182,7 +182,7 @@ The emulator doesn't enforce composite indexes, so a query missing one still onl
 | `DEV_AUTH`            | `true` accepts the development token instead of Google ID tokens. Refused unless `ENVIRONMENT=local`. |
 | `CORS_ALLOWED_ORIGIN` | Origin allowed to call this API from a browser (the frontend's URL). Unset disables CORS headers entirely. |
 | `GOOGLE_CLIENT_ID`    | OAuth 2.0 client ID that ID tokens must be minted for. Set by Terraform from the `GOOGLE_CLIENT_ID` GitHub Actions variable; unset means no request can authenticate. |
-| `FIRESTORE_DATABASE`  | Firestore database id. Set by Terraform to this environment's database (`stag`, or `(default)` for prod). Required: the backend won't start without it, since a default would be prod's. |
+| `FIRESTORE_DATABASE`  | Firestore database id. Set by Terraform to this environment's database (`stag` or `prod`). Required: the backend won't start without it. |
 
 `commit` is not an env var — it's baked into the binary at build time via
 `-ldflags "-X main.commit=..."` (see `Dockerfile`), since the same image is promoted unmodified

@@ -1,12 +1,12 @@
 # One Firestore database per environment. Created here rather than in infrastructure/env so prod's
 # is always created first: a project's free tier covers only one database, and env Terraform
-# reaches staging on the first merge but prod only on promotion (decision 20). Prod is (default);
-# infrastructure/env/firestore.tf derives the same names.
+# reaches staging on the first merge but prod only on promotion (decision 20). Each is named after
+# its environment, and none is (default), so a tool that defaults to (default) finds no data.
 resource "google_firestore_database" "prod" {
   depends_on = [google_project_service.services]
 
   project     = google_project.project.project_id
-  name        = "(default)"
+  name        = "prod"
   location_id = var.gcp_region
   type        = "FIRESTORE_NATIVE"
 

@@ -4,7 +4,7 @@ Terraform roots: `env` (applied per environment from `config/staging` and `confi
 
 ## Cloud Infrastructure & Security Isolation
 
-- An app is one GCP project shared by staging and prod. Every per-environment resource carries its environment in its name (`backend-stag`), each environment has its own Firestore database (prod's is `(default)`), and a runtime identity's data access is conditioned on its own database. Env Terraform never enables an API ([20](../docs/decisions/0020-one-gcp-project-per-app.md)).
+- An app is one GCP project shared by staging and prod. Every per-environment resource carries its environment in its name (`backend-stag`), each environment has its own Firestore database named after it (none is `(default)`), and a runtime identity's data access is conditioned on its own database. Env Terraform never enables an API ([20](../docs/decisions/0020-one-gcp-project-per-app.md)).
 
 ### Root Environment
 
