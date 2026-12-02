@@ -9,7 +9,7 @@ tasks:
       - 'terraform.tfbackend'
       - 'terraform.tfvars'
       - 'project://infra-env'
-      - '/.github/actions/terraform-pull-request/**/*'
+      - '/.github/actions/terraform-plan/**/*'
       - '/.github/workflows/pull-request.yaml'
     options:
       cache: false

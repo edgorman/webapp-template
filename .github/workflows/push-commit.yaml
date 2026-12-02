@@ -87,7 +87,7 @@ jobs:
           secrets: |-
             github_provider_token: projects/${{ vars.GCP_PROJECT_ID }}/secrets/github_provider_token/versions/latest
             cloudflare_api_token: projects/${{ vars.GCP_PROJECT_ID }}/secrets/cloudflare_api_token/versions/latest
-      - uses: ./.github/actions/terraform-push-commit
+      - uses: ./.github/actions/terraform-apply
         with:
           terraform_directory: 'infrastructure/root'
           config_directory: 'infrastructure/config/root'
@@ -109,7 +109,7 @@ jobs:
         with:
           workload_identity_provider: ${{ vars.WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}
-      - uses: ./.github/actions/terraform-push-commit
+      - uses: ./.github/actions/terraform-apply
         with:
           terraform_directory: 'infrastructure/env'
           config_directory: 'infrastructure/config/staging'
@@ -214,7 +214,7 @@ jobs:
         with:
           workload_identity_provider: ${{ vars.WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.PLAN_SERVICE_ACCOUNT }}
-      - uses: ./.github/actions/terraform-pull-request
+      - uses: ./.github/actions/terraform-plan
         with:
           terraform_directory: 'infrastructure/env'
           config_directory: 'infrastructure/config/prod'

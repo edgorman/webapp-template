@@ -66,7 +66,7 @@ jobs:
         with:
           workload_identity_provider: ${{ vars.WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}
-      - uses: ./.github/actions/terraform-push-commit
+      - uses: ./.github/actions/terraform-apply
         with:
           terraform_directory: 'infrastructure/env'
           config_directory: 'infrastructure/config/prod'

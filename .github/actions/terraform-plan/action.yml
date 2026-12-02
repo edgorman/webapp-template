@@ -1,4 +1,4 @@
-name: 'Terraform Pull Request'
+name: 'Terraform Plan'
 description: 'Performs terraform init and plan, and posts the plan on the pull request'
 
 inputs:

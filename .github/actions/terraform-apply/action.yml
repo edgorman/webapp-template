@@ -1,4 +1,4 @@
-name: 'Terraform Push Commit'
+name: 'Terraform Apply'
 description: 'Performs terraform init, then plans and applies in the same job'
 
 inputs:
