@@ -30,10 +30,11 @@ proto install                                   # pinned toolchain
 moon ci --base origin/main                      # what CI runs on this branch
 moon run packages/api:generate                  # after editing openapi.yaml
 
-# Local run (Firestore emulator on 127.0.0.1:8081; token "dev" signs in)
+# Local run against the Firestore emulator. The backend accepts the token "dev" (for curl)
+# and the app's Google sign-in; <client-id> is the app's OAuth client.
 gcloud emulators firestore start --host-port=127.0.0.1:8081
-CORS_ALLOWED_ORIGIN=http://localhost:5173 moon run services/backend:dev-local
-VITE_BACKEND_URL=http://localhost:8080 moon run services/frontend:dev
+GOOGLE_CLIENT_ID=<client-id> CORS_ALLOWED_ORIGIN=http://localhost:5173 moon run services/backend:dev-local
+VITE_GOOGLE_CLIENT_ID=<client-id> VITE_BACKEND_URL=http://localhost:8080 moon run services/frontend:dev
 ```
 
 Without `moon`: `go test ./... && go vet ./... && gofmt -l .` in `services/backend`, `npm test && npm run lint && npm run build` in `services/frontend`, `terraform fmt -check -recursive infrastructure`.

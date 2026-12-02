@@ -24,10 +24,10 @@ func TestPermission_Allows(t *testing.T) {
 }
 
 func TestPermissionFor_UndeclaredPairsDenyEverybody(t *testing.T) {
-	permission := PermissionFor(ResourceUser, ActionCreate)
+	permission := PermissionFor(ResourceNote, Action("archive"))
 	permission.OwnerID = "owner"
 
-	if permission.Access.Valid() {
+	if permission.Access != "" {
 		t.Fatalf("Access = %q, want an undeclared pair to carry none", permission.Access)
 	}
 	for _, uid := range []string{"owner", "stranger", ""} {
@@ -50,7 +50,7 @@ func TestPolicyDeclaresValidAccess(t *testing.T) {
 			t.Errorf("%q declares no actions", resource)
 		}
 		for action, access := range actions {
-			if !access.Valid() {
+			if access != AccessPublic && access != AccessPrivate {
 				t.Errorf("%q/%q is %q, which is not a mode", resource, action, access)
 			}
 		}

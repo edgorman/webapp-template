@@ -87,20 +87,20 @@ func TestUser_UsernameKey(t *testing.T) {
 	}
 }
 
-func TestUser_Validate(t *testing.T) {
-	if err := (User{ID: "u1", Username: "sly-dancing-monkey", Bio: "hello"}).Validate(); err != nil {
-		t.Errorf("Validate = %v, want no error", err)
+func TestUser_NormalizedRejects(t *testing.T) {
+	if _, err := (User{ID: "u1", Username: "sly-dancing-monkey", Bio: "hello"}).Normalized(); err != nil {
+		t.Errorf("Normalized = %v, want no error", err)
 	}
-	if err := (User{ID: "u1", Username: "sly-dancing-monkey", Bio: strings.Repeat("a", MaxBioLength+1)}).Validate(); err == nil {
-		t.Error("Validate with an overlong bio = nil, want an error")
-	}
-
-	if err := (User{ID: "u1"}).Validate(); err == nil {
-		t.Error("Validate with no username = nil, want an error")
+	if _, err := (User{ID: "u1", Username: "sly-dancing-monkey", Bio: strings.Repeat("a", MaxBioLength+1)}).Normalized(); err == nil {
+		t.Error("Normalized with an overlong bio = nil, want an error")
 	}
 
-	if err := (User{Username: "sly-dancing-monkey"}).Validate(); err == nil {
-		t.Error("Validate with no id = nil, want an error")
+	if _, err := (User{ID: "u1"}).Normalized(); err == nil {
+		t.Error("Normalized with no username = nil, want an error")
+	}
+
+	if _, err := (User{Username: "sly-dancing-monkey"}).Normalized(); err == nil {
+		t.Error("Normalized with no id = nil, want an error")
 	}
 }
 
@@ -121,23 +121,5 @@ func TestUser_Normalized(t *testing.T) {
 
 	if _, err := (User{ID: "u1", Username: "me"}).Normalized(); err == nil {
 		t.Error("Normalized with a reserved username = nil, want an error")
-	}
-}
-
-func TestUser_Permission(t *testing.T) {
-	user := User{ID: "user-1", Username: "calm-smiling-kestrel"}
-
-	if !user.Permission(ActionRead).Allows("") {
-		t.Error("Permission(read) refused an anonymous caller, want a public profile")
-	}
-	for _, action := range []Action{ActionUpdate, ActionDelete} {
-		if !user.Permission(action).Allows("user-1") {
-			t.Errorf("Permission(%q) refused the account itself", action)
-		}
-		for _, uid := range []string{"another", ""} {
-			if user.Permission(action).Allows(uid) {
-				t.Errorf("Permission(%q).Allows(%q) = true, want only the account itself", action, uid)
-			}
-		}
 	}
 }

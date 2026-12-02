@@ -15,7 +15,7 @@ const EMPTY: NoteRequest = { title: '', body: '', visibility: 'public' }
 
 export function NoteEditor() {
   const { id } = useParams<{ id: string }>()
-  const { api, user, profile, authError, authReady, renderSignInButton } = useApp()
+  const { api, user, profile, profileError, authError, authReady, renderSignInButton } = useApp()
   const navigate = useNavigate()
   const [state, setState] = useState<State>(id ? { phase: 'loading' } : { phase: 'ready' })
   const [draft, setDraft] = useState<NoteRequest>(EMPTY)
@@ -55,6 +55,14 @@ export function NoteEditor() {
       <div className="page center-note">
         <p className="text-muted">Sign in to write a note.</p>
         {authError ? <p role="alert">{authError}</p> : <GoogleSignInButton ready={authReady} onRender={renderSignInButton} />}
+      </div>
+    )
+  }
+  if (id && !profile && profileError) {
+    return (
+      <div className="page">
+        <p role="alert" className="center-note">{profileError}</p>
+        <Link to="/">← Back to feed</Link>
       </div>
     )
   }

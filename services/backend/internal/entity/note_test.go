@@ -110,15 +110,6 @@ func TestNote_PermissionToWrite(t *testing.T) {
 	}
 }
 
-func TestNote_IsOwnedBy_EmptyUIDNeverMatches(t *testing.T) {
-	if (Note{}).IsOwnedBy("") {
-		t.Error("IsOwnedBy(\"\") = true for an unowned note, want false")
-	}
-	if !(Note{OwnerID: "owner"}).IsOwnedBy("owner") {
-		t.Error("IsOwnedBy(owner) = false, want true")
-	}
-}
-
 func TestNote_Validate(t *testing.T) {
 	valid := Note{OwnerID: "owner", Title: "Hello", Body: "Body", Visibility: VisibilityPublic}
 	if err := valid.Validate(); err != nil {

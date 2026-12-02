@@ -65,4 +65,39 @@ describe('AccountPanel', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('username already taken')
   })
+
+  it('deletes the account after confirming, then signs out', async () => {
+    const deleteUser = vi.fn().mockResolvedValue(undefined)
+    const signOut = vi.fn()
+    const onClose = vi.fn()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const api = { deleteUser } as unknown as Api
+    renderWithApp(<AccountPanel onClose={onClose} />, { context: { api, user, profile, signOut } })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete account' }))
+
+    expect(confirm).toHaveBeenCalled()
+    expect(deleteUser).toHaveBeenCalled()
+    expect(signOut).toHaveBeenCalled()
+    expect(onClose).toHaveBeenCalled()
+    confirm.mockRestore()
+  })
+
+  it('keeps the account when the confirmation is dismissed', async () => {
+    const deleteUser = vi.fn()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const api = { deleteUser } as unknown as Api
+    renderWithApp(<AccountPanel onClose={() => {}} />, { context: { api, user, profile } })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete account' }))
+
+    expect(deleteUser).not.toHaveBeenCalled()
+    confirm.mockRestore()
+  })
+
+  it('says when the profile could not be loaded', () => {
+    renderWithApp(<AccountPanel onClose={() => {}} />, { context: { user, profileError: 'internal error' } })
+    expect(screen.getByText('Profile unavailable')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('internal error')
+  })
 })

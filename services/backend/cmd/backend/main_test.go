@@ -19,8 +19,14 @@ func TestTokenVerifier_DevAuthOnlyLocal(t *testing.T) {
 	}
 
 	verifier, err := tokenVerifier("local", true, "")
-	if _, ok := verifier.(devauth.TokenVerifier); err != nil || !ok {
-		t.Errorf("tokenVerifier(local, devAuth) = %T, %v; want the development verifier", verifier, err)
+	if dev, ok := verifier.(devauth.TokenVerifier); err != nil || !ok || dev.Next != nil {
+		t.Errorf("tokenVerifier(local, devAuth) = %#v, %v; want the development verifier alone", verifier, err)
+	}
+	verifier, err = tokenVerifier("local", true, "client")
+	if dev, ok := verifier.(devauth.TokenVerifier); err != nil || !ok {
+		t.Errorf("tokenVerifier(local, devAuth, client) = %T, %v; want the development verifier", verifier, err)
+	} else if _, ok := dev.Next.(*google.TokenVerifier); !ok {
+		t.Errorf("development verifier falls through to %T, want the Google verifier", dev.Next)
 	}
 	for _, environment := range []string{"local", "prod"} {
 		verifier, err := tokenVerifier(environment, false, "client")

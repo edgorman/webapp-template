@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useGoogleAuth } from '../hooks/useGoogleAuth'
-import { ApiError, createApi, type CurrentUser } from '../lib/api'
+import { ApiError, createApi, errorMessage, type CurrentUser } from '../lib/api'
 import type { RuntimeConfig } from '../lib/config'
 import { useTheme } from '../lib/theme'
 import { AppContext, type AppContextValue } from './AppContext'
@@ -21,13 +21,11 @@ export function AppProvider({
     [backendUrl, authHeaders, expire],
   )
 
-  const [profile, setProfile] = useState<CurrentUser | null>(null)
+  const [loaded, setLoaded] = useState<{ uid: string; profile: CurrentUser | null; error: string | null } | null>(null)
+  const current = api && user && loaded?.uid === user.id ? loaded : null
 
   useEffect(() => {
-    if (!api || !user) {
-      setProfile(null)
-      return
-    }
+    if (!api || !user) return
 
     let cancelled = false
     api
@@ -38,16 +36,20 @@ export function AppProvider({
       })
       .then(
         (found) => {
-          if (!cancelled) setProfile(found)
+          if (!cancelled) setLoaded({ uid: user.id, profile: found, error: null })
         },
-        () => {
-          if (!cancelled) setProfile(null)
+        (e: unknown) => {
+          if (!cancelled) setLoaded({ uid: user.id, profile: null, error: errorMessage(e, 'Failed to load your profile') })
         },
       )
     return () => {
       cancelled = true
     }
   }, [api, user])
+
+  const setProfile = (profile: CurrentUser) => {
+    if (user) setLoaded({ uid: user.id, profile, error: null })
+  }
 
   const value: AppContextValue = {
     user,
@@ -58,7 +60,8 @@ export function AppProvider({
     signOut,
     theme,
     toggleTheme,
-    profile,
+    profile: current?.profile ?? null,
+    profileError: current?.error ?? null,
     setProfile,
     config,
   }

@@ -126,6 +126,32 @@ func TestListNotes_Paginates(t *testing.T) {
 	}
 }
 
+func TestListNotes_PaginatesThroughTiedTimestamps(t *testing.T) {
+	at := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	notes := newFakeNoteRepository()
+	for _, id := range []string{"a", "b", "c"} {
+		notes.seed(entity.Note{ID: id, OwnerID: "ann", Visibility: entity.VisibilityPublic, CreatedAt: at})
+	}
+	s := newTestService(notes, nil)
+
+	var seen []string
+	next := "/notes?limit=1"
+	for range 4 {
+		rec := httptest.NewRecorder()
+		routed(s).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, next, nil))
+		page := decode[wireNotePage](t, rec)
+		seen = append(seen, idsOf(page)...)
+		if !page.HasMore {
+			break
+		}
+		last := page.Notes[len(page.Notes)-1]
+		next = "/notes?limit=1&startAfter=" + last.CreatedAt + "&startAfterId=" + last.ID
+	}
+	if got := strings.Join(seen, " "); got != "c b a" {
+		t.Errorf("pages = %q, want every tied note once, \"c b a\"", got)
+	}
+}
+
 func TestListNotes_EmptyWireBody(t *testing.T) {
 	rec := httptest.NewRecorder()
 	routed(newTestService(nil, nil)).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/notes", nil))

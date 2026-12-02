@@ -26,19 +26,19 @@ function Message({ children, alert }: { children: string; alert?: boolean }) {
 export function Note() {
   const { id } = useParams<{ id: string }>()
   const { api, profile } = useApp()
-  const [state, setState] = useState<State>(api ? { phase: 'loading' } : { phase: 'unconfigured' })
+  const [loaded, setLoaded] = useState<{ id: string; state: State } | null>(null)
+  const state: State = !api ? { phase: 'unconfigured' } : loaded && loaded.id === id ? loaded.state : { phase: 'loading' }
 
   useEffect(() => {
     if (!api || !id) return
-    setState({ phase: 'loading' })
     let current = true
+    const settle = (next: State) => current && setLoaded({ id, state: next })
     api
       .getNote(id)
-      .then((note) => current && setState({ phase: 'ready', note }))
+      .then((note) => settle({ phase: 'ready', note }))
       .catch((e: unknown) => {
-        if (!current) return
-        if (e instanceof ApiError && e.status === 404) return setState({ phase: 'not-found' })
-        setState({ phase: 'error', message: errorMessage(e, 'Failed to load note') })
+        if (e instanceof ApiError && e.status === 404) return settle({ phase: 'not-found' })
+        settle({ phase: 'error', message: errorMessage(e, 'Failed to load note') })
       })
     return () => {
       current = false

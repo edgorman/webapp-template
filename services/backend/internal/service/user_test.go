@@ -117,6 +117,26 @@ func TestPutUser_AlwaysWritesTheCallersOwnProfile(t *testing.T) {
 	}
 }
 
+func TestPutUser_OmittedBioKeepsIt(t *testing.T) {
+	repo := newFakeUserRepository()
+	repo.seed(entity.User{ID: "caller", Username: "calm-smiling-kestrel", Bio: "hello"})
+	s := newTestService(nil, repo)
+
+	rec := httptest.NewRecorder()
+	s.PutUser(rec, selfHTTPRequest(http.MethodPut, "caller", userRequestBody(t, &api.UpdateCurrentUserRequest{Username: ptr("brave-dancing-otter")})))
+	assertStatus(t, rec, http.StatusOK)
+	if got := repo.users["caller"]; got.Username != "brave-dancing-otter" || got.Bio != "hello" {
+		t.Errorf("stored = %+v, want the new username and the bio kept", got)
+	}
+
+	rec = httptest.NewRecorder()
+	s.PutUser(rec, selfHTTPRequest(http.MethodPut, "caller", []byte(`{"bio":""}`)))
+	assertStatus(t, rec, http.StatusOK)
+	if got := repo.users["caller"].Bio; got != "" {
+		t.Errorf("Bio = %q, want an explicit empty string to clear it", got)
+	}
+}
+
 func TestPutUser_RejectsOverlongBio(t *testing.T) {
 	s := newTestService(nil, nil)
 

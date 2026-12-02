@@ -23,20 +23,12 @@ func noteResponse(note entity.Note, author string) api.Note {
 }
 
 func (s *Service) usernamesFor(ctx context.Context, uids []string) (map[string]string, error) {
-	usernames := make(map[string]string)
-	for _, uid := range uids {
-		if _, resolved := usernames[uid]; resolved {
-			continue
-		}
-
-		user, err := s.users.Get(ctx, uid)
-		if errors.Is(err, repository.ErrNotFound) {
-			usernames[uid] = ""
-			continue
-		}
-		if err != nil {
-			return nil, err
-		}
+	users, err := s.users.GetMany(ctx, uids)
+	if err != nil {
+		return nil, err
+	}
+	usernames := make(map[string]string, len(users))
+	for uid, user := range users {
 		usernames[uid] = user.Username
 	}
 	return usernames, nil
@@ -107,6 +99,9 @@ func listParams(query api.ListNotesParams) (repository.ListParams, error) {
 	}
 	if query.StartAfter != nil {
 		params.StartAfter = *query.StartAfter
+		if query.StartAfterId != nil {
+			params.StartAfterID = *query.StartAfterId
+		}
 	}
 
 	return params, nil

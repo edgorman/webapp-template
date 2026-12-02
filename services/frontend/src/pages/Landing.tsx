@@ -30,11 +30,11 @@ export function Landing() {
 
   const loadMore = () => {
     if (!api || state.phase !== 'ready' || state.loadingMore) return
-    const cursor = state.notes.at(-1)?.createdAt
+    const last = state.notes.at(-1)
     setState({ ...state, loadingMore: true, loadMoreError: undefined })
 
     api
-      .listNotes({ limit: FEED_SIZE, startAfter: cursor })
+      .listNotes({ limit: FEED_SIZE, startAfter: last?.createdAt, startAfterId: last?.id })
       .then((page) =>
         setState((prev) =>
           prev.phase === 'ready'

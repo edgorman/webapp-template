@@ -169,7 +169,7 @@ func TestClientIP(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			req := httptest.NewRequest(http.MethodGet, "/debug", nil)
+			req := httptest.NewRequest(http.MethodGet, "/health", nil)
 			req.RemoteAddr = tt.remoteAddr
 			if tt.forwarded != "" {
 				req.Header.Set("X-Forwarded-For", tt.forwarded)
@@ -191,10 +191,10 @@ func TestRateLimited_RefusesWithRetryAfter(t *testing.T) {
 		calls++
 	})
 
-	handler(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/debug", nil))
+	handler(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/health", nil))
 
 	rec := httptest.NewRecorder()
-	handler(rec, httptest.NewRequest(http.MethodGet, "/debug", nil))
+	handler(rec, httptest.NewRequest(http.MethodGet, "/health", nil))
 
 	if calls != 1 {
 		t.Errorf("handler ran %d times, want 1 - a refused request must not reach it", calls)
@@ -213,10 +213,10 @@ func TestRateLimited_RetryAfterIsNeverZero(t *testing.T) {
 	limiter := newTestLimiter(rateLimit{burst: 1, every: 100 * time.Millisecond}, &now)
 
 	handler := rateLimited(limiter, func(*http.Request) string { return "key" }, func(http.ResponseWriter, *http.Request) {})
-	handler(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/debug", nil))
+	handler(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/health", nil))
 
 	rec := httptest.NewRecorder()
-	handler(rec, httptest.NewRequest(http.MethodGet, "/debug", nil))
+	handler(rec, httptest.NewRequest(http.MethodGet, "/health", nil))
 
 	seconds, err := strconv.Atoi(rec.Result().Header.Get("Retry-After"))
 	if err != nil {
@@ -233,7 +233,7 @@ func TestHandler_LimitsAnonymousRequestsPerIP(t *testing.T) {
 	handler := s.Handler()
 
 	request := func(address string) int {
-		req := httptest.NewRequest(http.MethodGet, "/debug", nil)
+		req := httptest.NewRequest(http.MethodGet, "/health", nil)
 		req.RemoteAddr = address + ":1234"
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, req)

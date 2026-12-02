@@ -109,17 +109,20 @@ func serve(ctx context.Context, server *http.Server, listener net.Listener, drai
 }
 
 func tokenVerifier(environment string, devAuth bool, googleClientID string) (repository.TokenVerifier, error) {
-	if devAuth {
-		if environment != "local" {
-			return nil, fmt.Errorf("DEV_AUTH is only allowed with ENVIRONMENT=local, not %q", environment)
+	if !devAuth {
+		if googleClientID == "" {
+			slog.Warn("GOOGLE_CLIENT_ID is unset, so no request can authenticate")
 		}
-		slog.Warn("DEV_AUTH is set, so the development token signs anybody in", "token", devauth.Token)
+		return google.NewTokenVerifier(googleClientID), nil
+	}
+	if environment != "local" {
+		return nil, fmt.Errorf("DEV_AUTH is only allowed with ENVIRONMENT=local, not %q", environment)
+	}
+	slog.Warn("DEV_AUTH is set, so the development token signs anybody in", "token", devauth.Token)
+	if googleClientID == "" {
 		return devauth.TokenVerifier{}, nil
 	}
-	if googleClientID == "" {
-		slog.Warn("GOOGLE_CLIENT_ID is unset, so no request can authenticate")
-	}
-	return google.NewTokenVerifier(googleClientID), nil
+	return devauth.TokenVerifier{Next: google.NewTokenVerifier(googleClientID)}, nil
 }
 
 func envOr(key, fallback string) string {

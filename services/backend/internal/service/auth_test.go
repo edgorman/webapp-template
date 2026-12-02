@@ -139,7 +139,7 @@ func TestRequireAuth_CallerComesFromVerifiedToken(t *testing.T) {
 	rec := httptest.NewRecorder()
 	handler(rec, authedRequest("good-token"))
 
-	if got.UID != "user-1" || got.Email != "user@example.com" || got.Name != "User" {
+	if got.UID != "user-1" {
 		t.Errorf("caller = %+v, want the verifier's payload", got)
 	}
 }

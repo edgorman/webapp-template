@@ -10,18 +10,18 @@ import (
 	"github.com/edgorman/webapp-template/services/backend/internal/entity"
 )
 
-type wireDebug struct {
+type wireHealth struct {
 	Status      string `json:"status"`
 	Timestamp   string `json:"timestamp"`
 	Environment string `json:"environment"`
 	Commit      string `json:"commit"`
 }
 
-func TestDebug(t *testing.T) {
+func TestHealth(t *testing.T) {
 	s := newTestService(nil, nil)
 
 	rec := httptest.NewRecorder()
-	s.GetDebug(rec, httptest.NewRequest(http.MethodGet, "/debug", nil))
+	s.GetHealth(rec, httptest.NewRequest(http.MethodGet, "/health", nil))
 
 	res := rec.Result()
 	if res.StatusCode != http.StatusOK {
@@ -31,7 +31,7 @@ func TestDebug(t *testing.T) {
 		t.Fatalf("Content-Type = %q, want %q", ct, "application/json")
 	}
 
-	var body wireDebug
+	var body wireHealth
 	if err := json.NewDecoder(res.Body).Decode(&body); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
@@ -50,18 +50,12 @@ func TestDebug(t *testing.T) {
 	}
 }
 
-func TestHandler_DebugRoutesAreUnauthenticated(t *testing.T) {
-	s := newTestService(nil, nil)
+func TestHandler_HealthIsUnauthenticated(t *testing.T) {
+	rec := httptest.NewRecorder()
+	newTestService(nil, nil).Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/health", nil))
 
-	for _, path := range []string{"/health", "/debug"} {
-		t.Run(path, func(t *testing.T) {
-			rec := httptest.NewRecorder()
-			s.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
-
-			if rec.Result().StatusCode != http.StatusOK {
-				t.Errorf("status = %d, want %d", rec.Result().StatusCode, http.StatusOK)
-			}
-		})
+	if rec.Result().StatusCode != http.StatusOK {
+		t.Errorf("status = %d, want %d", rec.Result().StatusCode, http.StatusOK)
 	}
 }
 

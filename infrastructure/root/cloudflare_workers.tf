@@ -22,6 +22,6 @@ resource "cloudflare_workers_custom_domain" "frontend" {
 locals {
   frontend_hosts = {
     for k, worker in cloudflare_worker.frontend :
-    k => lookup(var.frontend_hostnames, k, replace(worker.subdomain.url, "https://", ""))
+    k => lookup(var.frontend_hostnames, k, trimsuffix(replace(worker.subdomain.url, "https://", ""), "/"))
   }
 }

@@ -10,16 +10,9 @@ paths:
     get:
       operationId: getHealth
       summary: Liveness and build information, for the GCP uptime check.
-      description: Same answer as /debug. The uptime check matches the literal `"status":"ok"`.
+      description: The uptime check matches the literal `"status":"ok"`.
       responses:
-        '200': { $ref: '#/components/responses/Debug' }
-
-  /debug:
-    get:
-      operationId: getDebug
-      summary: Liveness and build information.
-      responses:
-        '200': { $ref: '#/components/responses/Debug' }
+        '200': { $ref: '#/components/responses/Health' }
 
   /notes:
     get:
@@ -27,7 +20,8 @@ paths:
       summary: One page of the notes the caller may read, newest first.
       description: |
         Anonymous callers see public notes; a signed-in caller also sees their own. A caller
-        continues a page by sending the `createdAt` of the last note it held as `startAfter`.
+        continues a page by sending the `createdAt` and `id` of the last note it held as
+        `startAfter` and `startAfterId`.
       security:
         - bearerAuth: []
           authProvider: []
@@ -41,6 +35,10 @@ paths:
           in: query
           description: Continues a previous page - the `createdAt` of the last note the previous one held.
           schema: { type: string, format: date-time }
+        - name: startAfterId
+          in: query
+          description: The `id` of that same note, so notes sharing its `createdAt` are neither repeated nor skipped. Ignored without `startAfter`.
+          schema: { type: string }
       responses:
         '200':
           description: A page of notes.
@@ -204,11 +202,11 @@ components:
           schema: { $ref: '#/components/schemas/NoteRequest' }
 
   responses:
-    Debug:
+    Health:
       description: The service is up.
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/DebugResponse' }
+          schema: { $ref: '#/components/schemas/HealthResponse' }
     Error:
       description: Every non-2xx response has this body.
       content:
@@ -298,7 +296,7 @@ components:
             empty string is a name the backend rejects.
         bio:
           type: string
-          description: Omitted clears the bio.
+          description: Omitted keeps the bio the profile holds; an empty string clears it.
 
     ErrorResponse:
       type: object
@@ -307,9 +305,9 @@ components:
       properties:
         error: { type: string }
 
-    DebugResponse:
+    HealthResponse:
       type: object
-      description: The health and debug response (docs/decisions/0003-backend.md).
+      description: The health response (docs/decisions/0003-backend.md).
       required: [status, timestamp, environment, commit]
       properties:
         status: { type: string }

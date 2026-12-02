@@ -116,6 +116,7 @@ jobs:
         env:
           TF_VAR_google_client_id: ${{ vars.GOOGLE_CLIENT_ID }}
           TF_VAR_ci_service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}
+          TF_VAR_backend_cors_origin: ${{ vars.STAGING_URL }}
 
   services:
     name: services-${{ matrix.service }}
@@ -170,6 +171,8 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test
+        env:
+          SMOKE_BASE_URL: ${{ vars.STAGING_URL }}
 
   release-please:
     needs: [services, smoke]
@@ -223,3 +226,4 @@ jobs:
         env:
           TF_VAR_google_client_id: ${{ vars.GOOGLE_CLIENT_ID }}
           TF_VAR_ci_service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}
+          TF_VAR_backend_cors_origin: ${{ vars.PRODUCTION_URL }}

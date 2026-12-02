@@ -15,7 +15,7 @@ variable "environment" {
 }
 
 variable "backend_cors_origin" {
-  description = "Origin allowed to call the services from a browser - this environment's frontend URL"
+  description = "Origin allowed to call the services from a browser: this environment's frontend URL. CI passes the STAGING_URL or PRODUCTION_URL Actions variable, which root derives from the Worker's domain."
   type        = string
 }
 
@@ -27,13 +27,11 @@ variable "initial_image" {
 
 variable "services" {
   description = <<-EOT
-    Every Cloud Run service the app runs, keyed by the binary under services/backend/cmd/ that is its
-    image (decision 25, docs/decisions). Set in services.auto.tfvars.json, which infrastructure/root
-    and the deploy workflows read too. Each is <name>-<environment> with its own runtime identity,
-    serves /health (decision 4), and is watched by monitoring.tf.
-      public        anyone may invoke it (a browser calls it directly); false needs an IAM invoker.
-      max_instances most instances it may scale out to. 1 for anything using the in-memory rate
-                    limiter (internal/service/ratelimit.go): N instances admit N times every budget.
+    Every Cloud Run service, keyed by the binary under services/backend/cmd/ that is its image, set in
+    services.auto.tfvars.json (docs/decisions/0007-infrastructure.md). Each serves /health.
+      public        anyone may invoke it; false needs an IAM invoker.
+      max_instances most instances it may scale out to; 1 for anything using the in-memory rate
+                    limiter (docs/decisions/0003-backend.md).
       firestore     its runtime identity may use this environment's Firestore database.
   EOT
   type = map(object({
