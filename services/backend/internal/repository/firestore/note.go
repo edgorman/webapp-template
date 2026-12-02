@@ -98,14 +98,16 @@ func (r *NoteRepository) List(ctx context.Context, uid string, params repository
 			fs.PropertyFilter{Path: "ownerId", Operator: "==", Value: uid},
 		}})
 	}
-	query = query.OrderBy("createdAt", fs.Desc).OrderBy(fs.DocumentID, fs.Desc).Limit(limit + 1)
+	// Without an explicit id ordering, Firestore breaks ties by id in createdAt's direction anyway.
+	query = query.OrderBy("createdAt", fs.Desc)
 	switch {
 	case params.StartAfter.IsZero():
-	case params.StartAfterID != "":
-		query = query.StartAfter(params.StartAfter, params.StartAfterID)
+	case noteIDPattern.MatchString(params.StartAfterID):
+		query = query.OrderBy(fs.DocumentID, fs.Desc).StartAfter(params.StartAfter, params.StartAfterID)
 	default:
 		query = query.StartAfter(params.StartAfter)
 	}
+	query = query.Limit(limit + 1)
 
 	docs, err := query.Documents(ctx).GetAll()
 	if err != nil {

@@ -82,9 +82,9 @@ func (r *UserRepository) GetMany(ctx context.Context, ids []string) (map[string]
 	seen := make(map[string]bool, len(ids))
 	refs := make([]*fs.DocumentRef, 0, len(ids))
 	for _, id := range ids {
-		if ref := r.users.Doc(id); ref != nil && !seen[id] {
+		if id != "" && !strings.Contains(id, "/") && !seen[id] {
 			seen[id] = true
-			refs = append(refs, ref)
+			refs = append(refs, r.users.Doc(id))
 		}
 	}
 	users := make(map[string]entity.User, len(refs))
