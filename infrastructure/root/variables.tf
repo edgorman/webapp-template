@@ -15,7 +15,7 @@ variable "app_name" {
 }
 
 variable "environments" {
-  description = "The environments sharing the project. prod is the one whose Firestore database is (default) (firestore.tf)."
+  description = "The environments sharing the project, each with a Firestore database of the same name (firestore.tf)."
   type        = list(string)
   default     = ["stag", "prod"]
 

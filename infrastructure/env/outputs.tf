@@ -5,7 +5,7 @@ output "service_urls" {
 
 output "firestore_database" {
   description = "This environment's Firestore database id"
-  value       = local.firestore_database
+  value       = var.environment
 }
 
 output "uptime_check_ids" {
