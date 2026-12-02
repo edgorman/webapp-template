@@ -57,8 +57,13 @@ func run(ctx context.Context) error {
 		return err
 	}
 
-	// Staging and prod share a project, each with its own database (infrastructure/env/firestore.tf).
-	client, err := fs.NewClientWithDatabase(ctx, fs.DetectProjectID, envOr("FIRESTORE_DATABASE", fs.DefaultDatabaseID))
+	// Staging and prod share a project, each with its own database (infrastructure/env/firestore.tf),
+	// so there is no default: the client library's would be (default), which is prod's.
+	database := os.Getenv("FIRESTORE_DATABASE")
+	if database == "" {
+		return errors.New("FIRESTORE_DATABASE is unset; name the environment's database, e.g. stag")
+	}
+	client, err := fs.NewClientWithDatabase(ctx, fs.DetectProjectID, database)
 	if err != nil {
 		return fmt.Errorf("firestore client: %w", err)
 	}

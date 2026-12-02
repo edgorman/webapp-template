@@ -35,6 +35,8 @@ tasks:
       runInCI: true
   dev:
     command: 'go run ./cmd/backend'
+    env:
+      FIRESTORE_DATABASE: 'stag'
     preset: 'server'
   # The backend with no GCP credentials: the Firestore emulator must already be running and sign-in
   # is the development token (see "Running locally" in README.md).
@@ -43,6 +45,7 @@ tasks:
     env:
       FIRESTORE_EMULATOR_HOST: '127.0.0.1:8081'
       GOOGLE_CLOUD_PROJECT: 'demo-app'
+      FIRESTORE_DATABASE: '(default)'
       ENVIRONMENT: 'local'
       DEV_AUTH: 'true'
     preset: 'server'
