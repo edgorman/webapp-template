@@ -13,26 +13,9 @@ export interface paths {
         };
         /**
          * Liveness and build information, for the GCP uptime check.
-         * @description Same answer as /debug. The uptime check matches the literal `"status":"ok"`.
+         * @description The uptime check matches the literal `"status":"ok"`.
          */
         get: operations["getHealth"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/debug": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Liveness and build information. */
-        get: operations["getDebug"];
         put?: never;
         post?: never;
         delete?: never;
@@ -51,7 +34,8 @@ export interface paths {
         /**
          * One page of the notes the caller may read, newest first.
          * @description Anonymous callers see public notes; a signed-in caller also sees their own. A caller
-         *     continues a page by sending the `createdAt` of the last note it held as `startAfter`.
+         *     continues a page by sending the `createdAt` and `id` of the last note it held as
+         *     `startAfter` and `startAfterId`.
          */
         get: operations["listNotes"];
         put?: never;
@@ -206,15 +190,15 @@ export interface components {
              *     empty string is a name the backend rejects.
              */
             username?: string;
-            /** @description Omitted clears the bio. */
+            /** @description Omitted keeps the bio the profile holds; an empty string clears it. */
             bio?: string;
         };
         /** @description The body of every non-2xx response. */
         ErrorResponse: {
             error: string;
         };
-        /** @description The health and debug response (docs/decisions/0003-backend.md). */
-        DebugResponse: {
+        /** @description The health response (docs/decisions/0003-backend.md). */
+        HealthResponse: {
             status: string;
             /** Format: date-time */
             timestamp: string;
@@ -224,12 +208,12 @@ export interface components {
     };
     responses: {
         /** @description The service is up. */
-        Debug: {
+        Health: {
             headers: {
                 [name: string]: unknown;
             };
             content: {
-                "application/json": components["schemas"]["DebugResponse"];
+                "application/json": components["schemas"]["HealthResponse"];
             };
         };
         /** @description Every non-2xx response has this body. */
@@ -264,19 +248,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: components["responses"]["Debug"];
-        };
-    };
-    getDebug: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: components["responses"]["Debug"];
+            200: components["responses"]["Health"];
         };
     };
     listNotes: {
@@ -286,6 +258,8 @@ export interface operations {
                 limit?: number;
                 /** @description Continues a previous page - the `createdAt` of the last note the previous one held. */
                 startAfter?: string;
+                /** @description The `id` of that same note, so notes sharing its `createdAt` are neither repeated nor skipped. Ignored without `startAfter`. */
+                startAfterId?: string;
             };
             header?: never;
             path?: never;

@@ -18,17 +18,11 @@ var usernamePattern = regexp.MustCompile(`^[A-Za-z0-9-]+$`)
 var reservedUsernames = map[string]bool{"me": true}
 
 type User struct {
-	ID        string    `json:"id"`
-	Username  string    `json:"username"`
-	Bio       string    `json:"bio,omitempty"`
-	CreatedAt time.Time `json:"createdAt"`
-	UpdatedAt time.Time `json:"updatedAt"`
-}
-
-func (u User) Permission(action Action) Permission {
-	permission := PermissionFor(ResourceUser, action)
-	permission.OwnerID = u.ID
-	return permission
+	ID        string
+	Username  string
+	Bio       string
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 func (u *User) SetUsername(username string) error {
@@ -77,9 +71,4 @@ func (u User) Normalized() (User, error) {
 		return User{}, err
 	}
 	return candidate, nil
-}
-
-func (u User) Validate() error {
-	_, err := u.Normalized()
-	return err
 }

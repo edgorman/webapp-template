@@ -48,17 +48,17 @@ type CurrentUser struct {
 	Username  string    `json:"username"`
 }
 
-// DebugResponse The health and debug response (docs/decisions/0003-backend.md).
-type DebugResponse struct {
+// ErrorResponse The body of every non-2xx response.
+type ErrorResponse struct {
+	Error string `json:"error"`
+}
+
+// HealthResponse The health response (docs/decisions/0003-backend.md).
+type HealthResponse struct {
 	Commit      string    `json:"commit"`
 	Environment string    `json:"environment"`
 	Status      string    `json:"status"`
 	Timestamp   time.Time `json:"timestamp"`
-}
-
-// ErrorResponse The body of every non-2xx response.
-type ErrorResponse struct {
-	Error string `json:"error"`
 }
 
 // Note A note as a client sees it. It is the wire shape, not the stored entity: `authorUsername` is
@@ -96,7 +96,7 @@ type NoteRequest struct {
 // UpdateCurrentUserRequest The body of `PUT /users/me` - the client-settable half of a profile. The id comes from the
 // verified token and the timestamps from the server.
 type UpdateCurrentUserRequest struct {
-	// Bio Omitted clears the bio.
+	// Bio Omitted keeps the bio the profile holds; an empty string clears it.
 	Bio *string `json:"bio,omitempty"`
 
 	// Username Omitted keeps the name the profile holds (or draws one for a new profile); an explicit
@@ -117,11 +117,11 @@ type User struct {
 // Visibility Who may read a note. The entity validates it too.
 type Visibility string
 
-// Debug The health and debug response (docs/decisions/0003-backend.md).
-type Debug = DebugResponse
-
 // Error The body of every non-2xx response.
 type Error = ErrorResponse
+
+// Health The health response (docs/decisions/0003-backend.md).
+type Health = HealthResponse
 
 // ListNotesParams defines parameters for ListNotes.
 type ListNotesParams struct {
@@ -130,6 +130,9 @@ type ListNotesParams struct {
 
 	// StartAfter Continues a previous page - the `createdAt` of the last note the previous one held.
 	StartAfter *time.Time `form:"startAfter,omitempty" json:"startAfter,omitempty"`
+
+	// StartAfterId The `id` of that same note, so notes sharing its `createdAt` are neither repeated nor skipped. Ignored without `startAfter`.
+	StartAfterId *string `form:"startAfterId,omitempty" json:"startAfterId,omitempty"`
 }
 
 // CreateNoteJSONRequestBody defines body for CreateNote for application/json ContentType.
@@ -143,9 +146,6 @@ type PutUserJSONRequestBody = UpdateCurrentUserRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
-	// GetDebug Liveness and build information.
-	// (GET /debug)
-	GetDebug(w http.ResponseWriter, r *http.Request)
 	// GetHealth Liveness and build information, for the GCP uptime check.
 	// (GET /health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
@@ -186,20 +186,6 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
-
-// GetDebug operation middleware
-func (siw *ServerInterfaceWrapper) GetDebug(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetDebug(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
 
 // GetHealth operation middleware
 func (siw *ServerInterfaceWrapper) GetHealth(w http.ResponseWriter, r *http.Request) {
@@ -246,6 +232,19 @@ func (siw *ServerInterfaceWrapper) ListNotes(w http.ResponseWriter, r *http.Requ
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "startAfter"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "startAfter", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "startAfterId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "startAfterId", r.URL.Query(), &params.StartAfterId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "startAfterId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "startAfterId", Err: err})
 		}
 		return
 	}
@@ -542,7 +541,6 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	}
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/health", wrapper.GetHealth)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/debug", wrapper.GetDebug)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notes", wrapper.ListNotes)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notes", wrapper.CreateNote)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/notes/{id}", wrapper.DeleteNote)
@@ -561,45 +559,46 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"rnt/MvFXetMpO2OY6/2ZvhN634XN4fC/AAAA//8=",
+	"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",
+	"+k7ofRc2h8P/AgAA//8=",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

@@ -79,10 +79,6 @@ func (n Note) Validate() error {
 	return candidate.SetVisibility(n.Visibility)
 }
 
-func (n Note) IsOwnedBy(uid string) bool {
-	return n.OwnerID != "" && n.OwnerID == uid
-}
-
 func (n Note) Permission(action Action) Permission {
 	permission := PermissionFor(ResourceNote, action)
 	permission.OwnerID = n.OwnerID

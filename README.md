@@ -35,9 +35,6 @@ Rules and local setup are in [`AGENTS.md`](AGENTS.md).
 ```sh
 proto install                                   # install the pinned toolchain
 
-moon run services/frontend:dev                  # frontend dev server
-moon run services/backend:dev-local             # backend on :8080 against the Firestore emulator, no GCP needed
-
 moon run services/backend:test                  # one task in one project
 moon run :lint                                  # one task across every project
 moon ci --base origin/main                      # everything your branch affects - what CI runs on a PR

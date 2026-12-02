@@ -1,5 +1,7 @@
 
 const SITEMAP_MAX_PAGES = 50
+// GET /notes caps a page at 50.
+const SITEMAP_PAGE_SIZE = 50
 const SITEMAP_TIMEOUT_MS = 10_000
 const SITEMAP_LAST_GOOD_SECONDS = 7 * 24 * 60 * 60
 const NOTE_TIMEOUT_MS = 1500
@@ -76,10 +78,13 @@ async function sitemapEntries(config) {
   if (!config.backendUrl) throw new Error('no backend configured')
   const entries = STATIC_PAGES.map((path) => staticEntry(config, path))
   const signal = AbortSignal.timeout(SITEMAP_TIMEOUT_MS)
-  let startAfter = ''
+  let last = null
   for (let i = 0; i < SITEMAP_MAX_PAGES; i++) {
-    const query = new URLSearchParams({ limit: '100' })
-    if (startAfter) query.set('startAfter', startAfter)
+    const query = new URLSearchParams({ limit: String(SITEMAP_PAGE_SIZE) })
+    if (last) {
+      query.set('startAfter', last.createdAt)
+      query.set('startAfterId', last.id)
+    }
     const response = await fetch(`${config.backendUrl}/notes?${query}`, { signal })
     if (!response.ok) throw new Error(`GET /notes answered ${response.status}`)
     const page = await response.json()
@@ -90,7 +95,7 @@ async function sitemapEntries(config) {
       entries.push(`  <url><loc>${escapeHtml(noteUrl(config, note))}</loc>${lastmod}</url>`)
     }
     if (!page.hasMore || notes.length === 0) break
-    startAfter = notes.at(-1).createdAt
+    last = notes.at(-1)
   }
   return entries
 }

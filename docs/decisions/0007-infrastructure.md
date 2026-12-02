@@ -27,7 +27,7 @@ Each app needs a staging and a production environment on GCP, plus a frontend on
   - `github-plan`: viewer and security reviewer, for any workflow.
   - `github-deploy`: applies and deploys, only from `push-commit`, `push-release`, `promote-release` and `apply-infrastructure-prod` on `main`.
   - `github-renovate`: only `renovate.yaml` on `main`, and only for the PAT.
-- **Secrets.** The GitHub PAT and the Cloudflare API token are passed once at bootstrap, then live in Secret Manager and are read by `github-deploy` (and `github-renovate` for the PAT). Root writes the rest of what the workflows need as Actions variables.
+- **Secrets.** The GitHub PAT and the Cloudflare API token are passed once at bootstrap, then live in Secret Manager and are read by `github-deploy` (and `github-renovate` for the PAT). Root writes the rest of what the workflows need as Actions variables, including each environment's frontend URL (`STAGING_URL`, `PRODUCTION_URL`), which becomes that environment's backend CORS origin and the smoke test's target.
   - Every GCP job skips until `WORKLOAD_IDENTITY_PROVIDER` exists, so a new repository's pull request checks pass before bootstrap.
 - **Monitoring** per environment:
   - a `/health` uptime check every 15 minutes on each public service;

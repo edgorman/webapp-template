@@ -32,8 +32,13 @@ const profile: User = {
 }
 
 function Probe() {
-  const { profile: found } = useApp()
-  return <span data-testid="username">{found?.username ?? 'none'}</span>
+  const { profile: found, profileError } = useApp()
+  return (
+    <>
+      <span data-testid="username">{found?.username ?? 'none'}</span>
+      <span data-testid="error">{profileError ?? ''}</span>
+    </>
+  )
 }
 
 function renderProvider() {
@@ -75,7 +80,8 @@ describe('AppProvider', () => {
     mockGetCurrentUser.mockRejectedValue(new ApiError(500, 'internal error'))
     renderProvider()
 
-    await waitFor(() => expect(screen.getByTestId('username')).toHaveTextContent('none'))
+    await waitFor(() => expect(screen.getByTestId('error')).toHaveTextContent('internal error'))
+    expect(screen.getByTestId('username')).toHaveTextContent('none')
     expect(mockPutUser).not.toHaveBeenCalled()
   })
 })

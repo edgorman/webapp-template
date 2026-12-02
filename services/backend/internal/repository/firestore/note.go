@@ -98,8 +98,12 @@ func (r *NoteRepository) List(ctx context.Context, uid string, params repository
 			fs.PropertyFilter{Path: "ownerId", Operator: "==", Value: uid},
 		}})
 	}
-	query = query.OrderBy("createdAt", fs.Desc).Limit(limit + 1)
-	if !params.StartAfter.IsZero() {
+	query = query.OrderBy("createdAt", fs.Desc).OrderBy(fs.DocumentID, fs.Desc).Limit(limit + 1)
+	switch {
+	case params.StartAfter.IsZero():
+	case params.StartAfterID != "":
+		query = query.StartAfter(params.StartAfter, params.StartAfterID)
+	default:
 		query = query.StartAfter(params.StartAfter)
 	}
 

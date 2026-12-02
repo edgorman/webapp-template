@@ -29,7 +29,6 @@ func TestRouteAuthModes(t *testing.T) {
 
 	want := map[string]authMode{
 		"GET /health":           authNone,
-		"GET /debug":            authNone,
 		"GET /notes":            authOptional,
 		"POST /notes":           authRequired,
 		"GET /notes/{id}":       authOptional,

@@ -8,8 +8,9 @@ import (
 )
 
 type ListParams struct {
-	Limit      int
-	StartAfter time.Time
+	Limit        int
+	StartAfter   time.Time
+	StartAfterID string
 }
 
 type NoteRepository interface {

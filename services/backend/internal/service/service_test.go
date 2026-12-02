@@ -53,12 +53,12 @@ func (r *fakeNoteRepository) List(_ context.Context, uid string, params reposito
 		if !note.CanBeReadBy(uid) {
 			continue
 		}
-		if !params.StartAfter.IsZero() && !note.CreatedAt.Before(params.StartAfter) {
+		if !params.StartAfter.IsZero() && newestFirst(note, entity.Note{ID: params.StartAfterID, CreatedAt: params.StartAfter}) <= 0 {
 			continue
 		}
 		visible = append(visible, note)
 	}
-	slices.SortFunc(visible, func(a, b entity.Note) int { return b.CreatedAt.Compare(a.CreatedAt) })
+	slices.SortFunc(visible, newestFirst)
 
 	hasMore := len(visible) > limit
 	if hasMore {
@@ -113,6 +113,13 @@ func (r *fakeNoteRepository) DeleteOwned(_ context.Context, ownerID string) erro
 	return nil
 }
 
+func newestFirst(a, b entity.Note) int {
+	if c := b.CreatedAt.Compare(a.CreatedAt); c != 0 {
+		return c
+	}
+	return strings.Compare(b.ID, a.ID)
+}
+
 type fakeUserRepository struct {
 	users     map[string]entity.User
 	usernames map[string]string
@@ -143,6 +150,20 @@ func (r *fakeUserRepository) Get(_ context.Context, id string) (entity.User, err
 		return entity.User{}, repository.ErrNotFound
 	}
 	return user, nil
+}
+
+func (r *fakeUserRepository) GetMany(_ context.Context, ids []string) (map[string]entity.User, error) {
+	r.gets++
+	if r.getErr != nil {
+		return nil, r.getErr
+	}
+	users := make(map[string]entity.User)
+	for _, id := range ids {
+		if user, ok := r.users[id]; ok {
+			users[id] = user
+		}
+	}
+	return users, nil
 }
 
 func (r *fakeUserRepository) GetByUsername(_ context.Context, username string) (entity.User, error) {
@@ -205,7 +226,7 @@ func (f fakeVerifier) Verify(_ context.Context, _ string) (entity.Caller, error)
 	if f.err != nil {
 		return entity.Caller{}, f.err
 	}
-	return entity.Caller{UID: f.uid, Email: "user@example.com", Name: "User", EmailVerified: true}, nil
+	return entity.Caller{UID: f.uid}, nil
 }
 
 func newTestService(notes repository.NoteRepository, users repository.UserRepository) *Service {

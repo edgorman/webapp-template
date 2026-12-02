@@ -69,4 +69,14 @@ describe('NoteEditor', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent("You don't have permission to edit this note.")
   })
+
+  it('says why it cannot edit when the profile failed to load', () => {
+    renderWithApp(<Routed />, {
+      context: { api: { getNote: vi.fn() } as unknown as Api, user, profileError: 'internal error' },
+      route: '/note/note1/edit',
+      path: '*',
+    })
+
+    expect(screen.getByRole('alert')).toHaveTextContent('internal error')
+  })
 })

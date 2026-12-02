@@ -73,6 +73,7 @@ jobs:
         env:
           TF_VAR_google_client_id: ${{ vars.GOOGLE_CLIENT_ID }}
           TF_VAR_ci_service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}
+          TF_VAR_backend_cors_origin: ${{ vars.PRODUCTION_URL }}
 
   services:
     name: services-${{ matrix.service }}

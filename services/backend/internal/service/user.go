@@ -20,12 +20,10 @@ func applyUpdate(req api.UpdateCurrentUserRequest, user *entity.User) error {
 			return err
 		}
 	}
-	bio := ""
 	if req.Bio != nil {
-		bio = *req.Bio
-	}
-	if err := candidate.SetBio(bio); err != nil {
-		return err
+		if err := candidate.SetBio(*req.Bio); err != nil {
+			return err
+		}
 	}
 
 	*user = candidate

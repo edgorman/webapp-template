@@ -15,7 +15,7 @@ func TestWithCORS_NoOriginConfigured(t *testing.T) {
 	}))
 
 	rec := httptest.NewRecorder()
-	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/debug", nil))
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/health", nil))
 
 	if !called {
 		t.Fatal("next handler was not called")
@@ -29,7 +29,7 @@ func TestWithCORS_OriginConfigured(t *testing.T) {
 	handler := withCORS(testOrigin, http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 
 	rec := httptest.NewRecorder()
-	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/debug", nil))
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/health", nil))
 
 	if got := rec.Result().Header.Get("Access-Control-Allow-Origin"); got != testOrigin {
 		t.Errorf("Access-Control-Allow-Origin = %q, want %q", got, testOrigin)
@@ -43,7 +43,7 @@ func TestWithCORS_Preflight(t *testing.T) {
 	}))
 
 	rec := httptest.NewRecorder()
-	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodOptions, "/debug", nil))
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodOptions, "/health", nil))
 
 	if called {
 		t.Fatal("next handler should not be called for OPTIONS preflight")

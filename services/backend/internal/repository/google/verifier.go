@@ -36,26 +36,5 @@ func (v *TokenVerifier) Verify(ctx context.Context, idToken string) (entity.Call
 		return entity.Caller{}, fmt.Errorf("unexpected issuer %q", payload.Issuer)
 	}
 
-	email, _ := payload.Claims["email"].(string)
-	name, _ := payload.Claims["name"].(string)
-	if name == "" {
-		name = email
-	}
-	return entity.Caller{
-		UID:           payload.Subject,
-		Email:         email,
-		Name:          name,
-		EmailVerified: emailVerified(payload.Claims["email_verified"]),
-	}, nil
-}
-
-func emailVerified(claim any) bool {
-	switch value := claim.(type) {
-	case bool:
-		return value
-	case string:
-		return value == "true"
-	default:
-		return false
-	}
+	return entity.Caller{UID: payload.Subject}, nil
 }

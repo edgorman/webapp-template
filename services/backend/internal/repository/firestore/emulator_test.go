@@ -168,3 +168,51 @@ func TestEmulatorUser(t *testing.T) {
 		t.Errorf("repeated Delete = %v, want nil", err)
 	}
 }
+
+func TestEmulatorNote_PagesThroughTiedTimestamps(t *testing.T) {
+	ctx := context.Background()
+	notes := NewNoteRepository(newClient(t))
+	at := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	for _, id := range []string{"a", "b", "c"} {
+		note := entity.Note{OwnerID: "ann", Title: id, Visibility: entity.VisibilityPublic, CreatedAt: at, UpdatedAt: at}
+		if _, err := notes.notes.Doc(id).Set(ctx, noteToDocument(note)); err != nil {
+			t.Fatalf("Set(%s): %v", id, err)
+		}
+	}
+
+	var seen []string
+	params := repository.ListParams{Limit: 1}
+	for range 4 {
+		page, hasMore, err := notes.List(ctx, "", params)
+		if err != nil {
+			t.Fatalf("List: %v", err)
+		}
+		seen = append(seen, titlesOf(page)...)
+		if !hasMore {
+			break
+		}
+		last := page[len(page)-1]
+		params.StartAfter, params.StartAfterID = last.CreatedAt, last.ID
+	}
+	if !slices.Equal(seen, []string{"c", "b", "a"}) {
+		t.Errorf("pages = %v, want every tied note once, [c b a]", seen)
+	}
+}
+
+func TestEmulatorUser_GetMany(t *testing.T) {
+	ctx := context.Background()
+	users := NewUserRepository(newClient(t))
+	for _, user := range []entity.User{{ID: "ann", Username: "ann-one"}, {ID: "bob", Username: "bob-two"}} {
+		if _, err := users.Put(ctx, user); err != nil {
+			t.Fatalf("Put(%s): %v", user.ID, err)
+		}
+	}
+
+	got, err := users.GetMany(ctx, []string{"ann", "ghost", "bob", "ann", "a/b", ""})
+	if err != nil {
+		t.Fatalf("GetMany: %v", err)
+	}
+	if len(got) != 2 || got["ann"].Username != "ann-one" || got["bob"].Username != "bob-two" {
+		t.Errorf("GetMany = %+v, want ann and bob only", got)
+	}
+}

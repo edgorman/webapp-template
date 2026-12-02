@@ -1,0 +1,9 @@
+$schema: '../cache/schemas/tasks.json'
+
+inheritedBy:
+  tags: ['deployment']
+
+tasks:
+  format:
+    command: 'terraform fmt -check'
+    inputs: ['*.tfvars']

@@ -3,7 +3,7 @@ moon = "2.5.5"
 # renovate: datasource=golang-version depName=go
 go = "1.26.0"
 # renovate: datasource=node-version depName=node
-node = "22"
+node = "26"
 # renovate: datasource=npm depName=npm
 npm = "10.9.7"
 # renovate: datasource=github-releases depName=hashicorp/terraform extractVersion=^v(?<version>.+)$

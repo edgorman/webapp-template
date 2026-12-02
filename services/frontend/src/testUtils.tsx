@@ -15,6 +15,7 @@ export function fakeAppContext(overrides: Partial<AppContextValue> = {}): AppCon
     theme: 'light',
     toggleTheme: () => {},
     profile: null,
+    profileError: null,
     setProfile: () => {},
     config: { siteUrl: 'https://app.example.com', siteName: 'Example App' },
     ...overrides,

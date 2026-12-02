@@ -3,7 +3,6 @@ package entity
 type Resource string
 
 const (
-	ResourceUser Resource = "user"
 	ResourceNote Resource = "note"
 )
 
@@ -23,16 +22,7 @@ const (
 	AccessPrivate Access = "private"
 )
 
-func (a Access) Valid() bool {
-	return a == AccessPublic || a == AccessPrivate
-}
-
 var policy = map[Resource]map[Action]Access{
-	ResourceUser: {
-		ActionRead:   AccessPublic,
-		ActionUpdate: AccessPrivate,
-		ActionDelete: AccessPrivate,
-	},
 	ResourceNote: {
 		ActionRead:   AccessPublic,
 		ActionCreate: AccessPrivate,

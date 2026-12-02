@@ -47,12 +47,45 @@ function UsernameForm() {
   )
 }
 
+function DeleteAccount({ onDeleted }: { onDeleted: () => void }) {
+  const { api, profile, signOut } = useApp()
+  const [deleting, setDeleting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  if (!api || !profile) return null
+
+  const remove = () => {
+    if (!window.confirm('Delete your account and every note you wrote? This cannot be undone.')) return
+    setDeleting(true)
+    setError(null)
+    api
+      .deleteUser()
+      .then(() => {
+        signOut()
+        onDeleted()
+      })
+      .catch((err: unknown) => {
+        setError(errorMessage(err, 'Failed to delete your account'))
+        setDeleting(false)
+      })
+  }
+
+  return (
+    <>
+      <button type="button" className="btn btn-ghost btn-block" onClick={remove} disabled={deleting}>
+        {deleting ? 'Deleting…' : 'Delete account'}
+      </button>
+      {error && <p role="alert">{error}</p>}
+    </>
+  )
+}
+
 interface Props {
   onClose: () => void
 }
 
 export function AccountPanel({ onClose }: Props) {
-  const { user, profile, authError, authReady, renderSignInButton, signOut, config } = useApp()
+  const { user, profile, profileError, authError, authReady, renderSignInButton, signOut, config } = useApp()
   const { version, environment, githubRepo } = config
 
   useEffect(() => {
@@ -80,10 +113,11 @@ export function AccountPanel({ onClose }: Props) {
                 {(profile?.username ?? '?').charAt(0).toUpperCase()}
               </div>
               <div>
-                <div className="panel-identity-name">{profile?.username ?? 'Loading…'}</div>
+                <div className="panel-identity-name">{profile?.username ?? (profileError ? 'Profile unavailable' : 'Loading…')}</div>
                 <div className="text-muted panel-identity-email">{user.email}</div>
               </div>
             </div>
+            {profileError && <p role="alert">{profileError}</p>}
             <UsernameForm key={profile?.username} />
             <Link to="/note/new" className="btn btn-primary btn-block" onClick={onClose}>
               New note
@@ -91,6 +125,7 @@ export function AccountPanel({ onClose }: Props) {
             <button type="button" className="btn btn-ghost btn-block" onClick={() => { signOut(); onClose() }}>
               Sign out
             </button>
+            <DeleteAccount onDeleted={onClose} />
           </>
         ) : (
           <>

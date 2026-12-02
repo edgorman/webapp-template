@@ -146,7 +146,10 @@ describe('_worker.js', () => {
     const xml = await response.text()
 
     expect(response.headers.get('Content-Type')).toBe('application/xml; charset=utf-8')
-    expect(calls).toEqual(['/notes?limit=100', `/notes?limit=100&startAfter=${encodeURIComponent(publicNote.createdAt)}`])
+    expect(calls).toEqual([
+      '/notes?limit=50',
+      `/notes?limit=50&startAfter=${encodeURIComponent(publicNote.createdAt)}&startAfterId=${publicNote.id}`,
+    ])
     expect(xml).toBe(
       [
         '<?xml version="1.0" encoding="UTF-8"?>',

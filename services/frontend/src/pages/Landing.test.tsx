@@ -49,7 +49,7 @@ describe('Landing', () => {
     expect(await screen.findByText('Second')).toBeInTheDocument()
     expect(screen.getByText('First')).toBeInTheDocument()
     expect(listNotes).toHaveBeenNthCalledWith(1, { limit: 10 })
-    expect(listNotes).toHaveBeenLastCalledWith({ limit: 10, startAfter: first.createdAt })
+    expect(listNotes).toHaveBeenLastCalledWith({ limit: 10, startAfter: first.createdAt, startAfterId: 'first' })
     await waitFor(() => expect(screen.queryByRole('button', { name: /Load more/ })).not.toBeInTheDocument())
   })
 })

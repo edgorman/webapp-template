@@ -14,6 +14,7 @@ export interface AppContextValue {
   theme: Theme
   toggleTheme: () => void
   profile: CurrentUser | null
+  profileError: string | null
   setProfile: (profile: CurrentUser) => void
   config: RuntimeConfig
 }

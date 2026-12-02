@@ -78,6 +78,37 @@ func (r *UserRepository) Get(ctx context.Context, id string) (entity.User, error
 	return documentToUser(doc)
 }
 
+func (r *UserRepository) GetMany(ctx context.Context, ids []string) (map[string]entity.User, error) {
+	seen := make(map[string]bool, len(ids))
+	refs := make([]*fs.DocumentRef, 0, len(ids))
+	for _, id := range ids {
+		if ref := r.users.Doc(id); ref != nil && !seen[id] {
+			seen[id] = true
+			refs = append(refs, ref)
+		}
+	}
+	users := make(map[string]entity.User, len(refs))
+	if len(refs) == 0 {
+		return users, nil
+	}
+
+	docs, err := r.client.GetAll(ctx, refs)
+	if err != nil {
+		return nil, err
+	}
+	for _, doc := range docs {
+		if !doc.Exists() {
+			continue
+		}
+		user, err := documentToUser(doc)
+		if err != nil {
+			return nil, err
+		}
+		users[user.ID] = user
+	}
+	return users, nil
+}
+
 func (r *UserRepository) GetByUsername(ctx context.Context, username string) (entity.User, error) {
 	key := strings.ToLower(strings.TrimSpace(username))
 	if key == "" {
