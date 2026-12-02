@@ -59,5 +59,8 @@ In a Claude Code cloud session, `.claude/hooks/session-start.sh` installs the to
   - `fix`, `perf`, `revert`, `build`, `chore`, `ci`, `docs` and `refactor` bump patch.
   - `style` and `test` don't release on their own.
   - `!` or a `BREAKING CHANGE:` footer bumps major.
+
+## Claude Code
+
 - `.claude/settings.json` enables the `ponytail`, `code-simplifier`, `feature-dev` and `google-cloud-developer` plugins.
 - `.claude/skills/` has `implement-issue` (an issue to an open PR) and `steward` (a PR to green).
