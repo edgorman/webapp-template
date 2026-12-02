@@ -42,6 +42,7 @@ Each app needs a staging and a production environment on GCP, plus a frontend on
 
 - **Adding a service** is a line in `services.auto.tfvars.json` and a binary under `services/backend/cmd/`.
 - **Adding an environment** is a name in root's `environments` plus a `config/<env>`.
+- **A project bootstrapped before the move to reusable workflows** has `github-deploy` bound to `job_workflow_ref`, which the reusable layout no longer matches ([5](0005-ci.md)). Its first root apply after taking the template's CI therefore runs by hand, with the same `TF_VAR_github_provider_token` and `TF_VAR_cloudflare_api_token` as at bootstrap.
 - **Bootstrap is one command**, `./infrastructure/bootstrap.sh`, and the only Terraform run by hand ([getting started](../getting-started.md)). It:
   1. Checks `gh`, `gcloud`, `terraform`, `jq` and `make`, and their sign-ins.
   2. Asks for the project, region, names, domain and alert address. It creates the project and links billing if the project doesn't exist.
