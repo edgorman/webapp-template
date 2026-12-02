@@ -81,6 +81,7 @@ func (s *Service) requireNotePermission(w http.ResponseWriter, r *http.Request, 
 		return entity.Note{}, false
 	}
 
+	// A note the caller can't read is a 404, so a refusal doesn't confirm it exists.
 	uid := uidFromContext(r.Context())
 	if err != nil || !note.Permission(entity.ActionRead).Allows(uid) {
 		writeError(w, http.StatusNotFound, "note not found")

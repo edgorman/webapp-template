@@ -7,11 +7,11 @@ tasks:
   wire-types:
     script: |
       if grep -n '^export interface' services/frontend/src/lib/api.ts; then
-        echo "::error file=services/frontend/src/lib/api.ts::api.ts declares a hand-written interface - wire types must come from src/gen (see packages/api/AGENTS.md)."
+        echo "::error file=services/frontend/src/lib/api.ts::api.ts declares a hand-written interface - wire types must come from src/gen (docs/decisions/0002-api-contract.md)."
         exit 1
       fi
       if grep -rn 'json:"' services/backend/internal/service --include='*.go' | grep -v '_test.go'; then
-        echo "::error::internal/service declares a hand-written json-tagged struct - wire types must come from packages/api (see packages/api/AGENTS.md)."
+        echo "::error::internal/service declares a hand-written json-tagged struct - wire types must come from packages/api (docs/decisions/0002-api-contract.md)."
         exit 1
       fi
     inputs:

@@ -83,6 +83,7 @@ func run(ctx context.Context) error {
 	return serve(ctx, server, listener, drainTimeout)
 }
 
+// Cloud Run kills the instance 10s after SIGTERM (docs/decisions/0003-backend.md).
 const drainTimeout = 8 * time.Second
 
 func serve(ctx context.Context, server *http.Server, listener net.Listener, drain time.Duration) error {

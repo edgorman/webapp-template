@@ -95,6 +95,7 @@ func (s *Service) Handler() http.Handler {
 	mux := http.NewServeMux()
 	api.HandlerWithOptions(s, api.StdHTTPServerOptions{BaseRouter: mux, ErrorHandlerFunc: badRequest})
 
+	// CORS is outermost because ServeMux answers an OPTIONS preflight with 405.
 	return withCORS(s.cfg.AllowedOrigin, rateLimited(s.ipLimiter, clientIP, s.authenticate(mux)))
 }
 

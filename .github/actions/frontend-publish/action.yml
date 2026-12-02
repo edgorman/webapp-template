@@ -10,7 +10,7 @@ inputs:
     required: false
     default: 'dist'
   sha:
-    description: 'Commit SHA to publish the build under - see the Staging Deployments section of `.github/AGENTS.md`'
+    description: 'Commit SHA to publish the build under'
     required: true
 
 runs:

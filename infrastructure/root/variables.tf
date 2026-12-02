@@ -1,5 +1,5 @@
 variable "gcp_project_id" {
-  description = "The id of the app's GCP project, created by hand before the first apply (docs/new-repo.md). Both environments live in it."
+  description = "The id of the app's GCP project, created by hand before the first apply. Both environments live in it."
   type        = string
 }
 
@@ -76,13 +76,13 @@ variable "frontend_hostnames" {
 }
 
 variable "backend_registry_keep_count" {
-  description = "How many of the most recent Artifact Registry versions the backend repository keeps; everything older is deleted by the repository's cleanup_policies. See the Artifact Stores section of infrastructure/AGENTS.md for how this number was chosen."
+  description = "How many of the most recent Artifact Registry versions the backend repository keeps; everything older is deleted by the repository's cleanup_policies."
   type        = number
   default     = 30
 }
 
 variable "frontend_retention_days" {
-  description = "How many days a commit-SHA folder survives in the frontend bucket before the bucket's lifecycle rule deletes it. See the Artifact Stores section of infrastructure/AGENTS.md for how this number was chosen."
+  description = "How many days a commit-SHA folder survives in the frontend bucket before the bucket's lifecycle rule deletes it."
   type        = number
   default     = 90
 }

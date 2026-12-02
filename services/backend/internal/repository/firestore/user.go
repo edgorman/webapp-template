@@ -108,6 +108,7 @@ func (r *UserRepository) Put(ctx context.Context, user entity.User) (entity.User
 	now := time.Now().UTC()
 	key := user.UsernameKey()
 
+	// Firestore transactions must do every read before any write.
 	err = r.client.RunTransaction(ctx, func(ctx context.Context, tx *fs.Transaction) error {
 		var current userDocument
 		stored, err := tx.Get(r.users.Doc(user.ID))

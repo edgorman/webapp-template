@@ -13,7 +13,7 @@ inputs:
     required: false
     default: 'backend'
   image_tag:
-    description: 'Tag to push the image under - the commit SHA, per the Staging Deployments section of `.github/AGENTS.md`'
+    description: 'Tag to push the image under: the commit SHA'
     required: true
   reuse_from:
     description: 'Commit SHA of an earlier image to tag as image_tag instead of building, with no staging deploy (staging already runs it). Falls back to building if that image is missing. Omit to build.'

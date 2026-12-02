@@ -90,6 +90,7 @@ func (r *NoteRepository) List(ctx context.Context, uid string, params repository
 	}
 
 	public := fs.PropertyFilter{Path: "visibility", Operator: "==", Value: string(entity.VisibilityPublic)}
+	// Each branch needs its composite index in infrastructure/env/firestore.tf.
 	query := r.notes.WhereEntity(public)
 	if uid != "" {
 		query = r.notes.WhereEntity(fs.OrFilter{Filters: []fs.EntityFilter{

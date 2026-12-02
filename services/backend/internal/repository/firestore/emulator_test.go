@@ -18,7 +18,7 @@ import (
 func newClient(t *testing.T) *fs.Client {
 	t.Helper()
 	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
-		t.Skip("FIRESTORE_EMULATOR_HOST is unset; see services/backend/README.md to run these")
+		t.Skip("FIRESTORE_EMULATOR_HOST is unset; see AGENTS.md to run these")
 	}
 	client, err := fs.NewClient(context.Background(), fmt.Sprintf("test-%d", time.Now().UnixNano()))
 	if err != nil {

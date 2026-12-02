@@ -112,6 +112,7 @@ export function useGoogleAuth(): UseGoogleAuthResult {
       setReady(true)
 
       if (!restored) {
+        // prompt() is also what makes auto_select sign a returning user in.
         window.google.accounts.id.prompt()
       }
     }

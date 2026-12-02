@@ -2,13 +2,7 @@ openapi: 3.0.3
 info:
   title: Web app API
   description: |
-    The contract the backend serves and the frontend calls. Both generate from this file (see
-    packages/api/AGENTS.md): the backend's models and route table, and the frontend's types and
-    typed client. A route, parameter or body is changed here first.
-
-    Properties the server always sends are `required`; the backend emits every one of them, so a
-    client never has to guard a missing field. A property that is not required is one where
-    "absent" and "empty" mean different things to the server.
+    The contract the backend serves and the frontend calls (docs/decisions/0002-api-contract.md).
   version: 1.0.0
 
 paths:
@@ -315,7 +309,7 @@ components:
 
     DebugResponse:
       type: object
-      description: The Debug Endpoint Contract (docs/decisions/0004-debug-endpoint-contract.md).
+      description: The health and debug response (docs/decisions/0003-backend.md).
       required: [status, timestamp, environment, commit]
       properties:
         status: { type: string }

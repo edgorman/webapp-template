@@ -106,6 +106,7 @@ func callerKey(r *http.Request) string {
 	return uidFromContext(r.Context())
 }
 
+// The rightmost X-Forwarded-For entry is the one Cloud Run appended; clients control the rest.
 func clientIP(r *http.Request) string {
 	if forwarded := r.Header.Get("X-Forwarded-For"); forwarded != "" {
 		if comma := strings.LastIndex(forwarded, ","); comma >= 0 {
