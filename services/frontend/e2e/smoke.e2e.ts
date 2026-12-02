@@ -5,8 +5,6 @@ const feedRows = (page: import('@playwright/test').Page) => page.locator('a.feed
 test('the feed loads', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Recent notes' })).toBeVisible()
-  // A fresh deployment may hold no notes yet; either a row or the empty state proves the backend
-  // answered through CORS and config.json.
   await expect(feedRows(page).first().or(page.getByText(/No notes yet/))).toBeVisible()
 })
 
@@ -25,7 +23,6 @@ test('the sign-in button renders', async ({ page }) => {
   await page.getByRole('button', { name: 'Account' }).click()
   const panel = page.getByRole('dialog', { name: 'Account' })
   await expect(panel.getByRole('alert')).toHaveCount(0)
-  // Google Identity Services draws the button into an iframe of its own.
   await expect(panel.locator('iframe[src*="accounts.google.com"]')).toBeVisible()
 })
 

@@ -1,12 +1,8 @@
 $schema: '../../../.moon/cache/schemas/project.json'
-# The dependency on deploy-root is apply ordering (`needs:` in push-commit.yaml is the real one),
-# modelled so `moon project-graph` reads right.
 dependsOn: ['infra-env', 'deploy-root']
 tags: ['deployment']
 
 tasks:
-  # Marker for pull-request.yaml's plan job: 'inputs' define what reaches this
-  # environment's PR plan. Only the plan's own action and workflow are listed.
   plan:
     command: 'noop'
     inputs:
@@ -18,8 +14,6 @@ tasks:
     options:
       cache: false
 
-  # Marker for push-commit.yaml's apply job: 'inputs' define what reaches this
-  # environment's apply on a merge. Only the apply's own actions and workflow are listed.
   apply:
     command: 'noop'
     inputs:
@@ -29,5 +23,4 @@ tasks:
       - '/.github/actions/terraform-push-commit/**/*'
       - '/.github/workflows/push-commit.yaml'
     options:
-      # Never runInCI: false (decision 7).
       cache: false

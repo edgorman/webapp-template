@@ -11,16 +11,12 @@ import (
 	"github.com/edgorman/webapp-template/services/backend/internal/entity"
 )
 
-// newTestLimiter builds a limiter on a clock the test moves by hand, so a budget can be exhausted
-// and refilled without a sleep anywhere.
 func newTestLimiter(limit rateLimit, clock *time.Time) *rateLimiter {
 	limiter := newRateLimiter(limit)
 	limiter.now = func() time.Time { return *clock }
 	return limiter
 }
 
-// freezeLimiters stops the clock behind every one of a service's budgets, so a test asserting on a
-// burst cannot be handed an extra token by the wall clock advancing mid-loop.
 func freezeLimiters(s *Service) {
 	at := time.Now()
 	for _, limiter := range []*rateLimiter{s.ipLimiter, s.callerLimiter} {
@@ -56,8 +52,6 @@ func TestRateLimiter_RefillsOverTime(t *testing.T) {
 		t.Fatal("second request admitted from a one-token budget")
 	}
 
-	// Part of the way through the wait, the reported wait is what is left of it rather than a
-	// whole interval again.
 	now = now.Add(4 * time.Second)
 	allowed, wait := limiter.allow("caller")
 	if allowed {
@@ -73,8 +67,6 @@ func TestRateLimiter_RefillsOverTime(t *testing.T) {
 	}
 }
 
-// A bucket never refills past its burst, so an account that was idle for a week is admitted a
-// burst and no more.
 func TestRateLimiter_RefillIsCappedAtBurst(t *testing.T) {
 	now := time.Now()
 	limiter := newTestLimiter(rateLimit{burst: 2, every: time.Second}, &now)
@@ -105,9 +97,6 @@ func TestRateLimiter_KeysAreMeteredSeparately(t *testing.T) {
 	}
 }
 
-// A bucket that has refilled to full is indistinguishable from one that never existed, so the
-// sweep drops it - which is what keeps the map bounded by active keys rather than by every key
-// ever seen.
 func TestRateLimiter_SweepDropsFullBuckets(t *testing.T) {
 	now := time.Now()
 	limiter := newTestLimiter(rateLimit{burst: 2, every: time.Second}, &now)
@@ -165,8 +154,6 @@ func TestClientIP(t *testing.T) {
 			want:       "203.0.113.7",
 		},
 		{
-			// The leftmost entries are whatever the client wrote; only the rightmost was added by
-			// the hop in front of this service, so a spoofed header cannot dodge the limiter.
 			name:       "a spoofed prefix is ignored in favour of the rightmost entry",
 			remoteAddr: "10.0.0.1:1234",
 			forwarded:  "1.1.1.1, 2.2.2.2, 203.0.113.7",
@@ -221,8 +208,6 @@ func TestRateLimited_RefusesWithRetryAfter(t *testing.T) {
 	decodeAPIError(t, rec)
 }
 
-// Retry-After is expressed in whole seconds and cannot say "less than one", so a sub-second wait
-// is rounded up rather than reported as a zero the client would come straight back from.
 func TestRateLimited_RetryAfterIsNeverZero(t *testing.T) {
 	now := time.Now()
 	limiter := newTestLimiter(rateLimit{burst: 1, every: 100 * time.Millisecond}, &now)
@@ -242,7 +227,6 @@ func TestRateLimited_RetryAfterIsNeverZero(t *testing.T) {
 	}
 }
 
-// The per-IP budget covers the routes that admit anonymous callers, which have no account to meter.
 func TestHandler_LimitsAnonymousRequestsPerIP(t *testing.T) {
 	s := newTestService(nil, nil)
 	freezeLimiters(s)
@@ -269,8 +253,6 @@ func TestHandler_LimitsAnonymousRequestsPerIP(t *testing.T) {
 	}
 }
 
-// A preflight is answered above the limiter, so a browser's OPTIONS never spends the budget of the
-// request it precedes.
 func TestHandler_PreflightIsNotRateLimited(t *testing.T) {
 	s := New(Config{AllowedOrigin: testOrigin}, newFakeNoteRepository(), newFakeUserRepository(), fakeVerifier{uid: "caller"})
 	freezeLimiters(s)
@@ -285,8 +267,6 @@ func TestHandler_PreflightIsNotRateLimited(t *testing.T) {
 	}
 }
 
-// An authenticated route is metered per account, so a caller cannot buy itself more budget by
-// changing address.
 func TestHandler_LimitsAuthenticatedRequestsPerCaller(t *testing.T) {
 	users := newFakeUserRepository()
 	users.seed(entity.User{ID: "caller", Username: "calm-smiling-kestrel"})

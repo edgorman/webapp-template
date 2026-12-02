@@ -21,7 +21,6 @@ describe('AccountPanel', () => {
     expect(screen.queryByRole('link', { name: /^v/ })).not.toBeInTheDocument()
   })
 
-  // Only staging says so, and the version is always a release tag, linked to its GitHub Releases page.
   it('shows a staging badge and a version link to the GitHub release on staging', () => {
     const config = { ...site, version: 'v1.2.3', environment: 'staging', githubRepo: 'owner/repo' }
     renderWithApp(<AccountPanel onClose={() => {}} />, { context: { config } })

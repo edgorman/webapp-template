@@ -1,9 +1,7 @@
 /**
  * @vitest-environment node
  */
-// worker/index.js, the Cloudflare Worker that serves crawlers. Node rather than
-// jsdom, for the fetch API's Request/Response the worker is written against.
-// @ts-expect-error -- plain JS that ships to Cloudflare as-is, so it has no declarations.
+// @ts-expect-error -- plain JS with no declarations
 import worker from '../worker/index.js'
 import { snippetFrom } from './lib/format'
 
@@ -20,7 +18,6 @@ const publicNote = {
   updatedAt: '2026-08-02T00:00:00Z',
 }
 
-// The static assets: config.json when the deployment has one, the SPA shell for everything else.
 function env(config: object | null = { backendUrl: BACKEND, siteUrl: 'https://example.com', siteName: 'Example App' }) {
   return {
     ASSETS: {
@@ -33,7 +30,6 @@ function env(config: object | null = { backendUrl: BACKEND, siteUrl: 'https://ex
   }
 }
 
-// The backend as a signed-out reader sees it: one public note, everything else a 404.
 function backend(pages: object[] = [{ notes: [publicNote], hasMore: false }]) {
   const calls: string[] = []
   global.fetch = vi.fn(async (input: string | URL | Request) => {
@@ -48,7 +44,6 @@ function backend(pages: object[] = [{ notes: [publicNote], hasMore: false }]) {
 
 const get = (url: string, e = env()) => worker.fetch(new Request(url), e)
 
-// Cloudflare's caches.default, which Node doesn't have: a Map keyed by URL.
 function cache() {
   const store = new Map<string, Response>()
   ;(global as unknown as { caches: unknown }).caches = {
@@ -87,7 +82,6 @@ describe('_worker.js', () => {
     expect(html).toContain('<meta property="og:url" content="https://example.com/note/note1" />')
     expect(html).toContain('<link rel="canonical" href="https://example.com/note/note1" />')
     expect(html).toContain('"@type":"Article"')
-    // The shell's own headers (the CSP from _headers) survive the rewrite.
     expect(response.headers.get('Content-Security-Policy')).toBe("default-src 'self'")
     expect(response.headers.get('X-Robots-Tag')).toBeNull()
   })
@@ -104,7 +98,6 @@ describe('_worker.js', () => {
     expect(html).toBe(SHELL)
   })
 
-  // A string replacement would expand $' into the rest of the shell and $& into the matched <title>.
   it("keeps $' and $& in a title literal", async () => {
     backend()
     global.fetch = vi.fn(async () => Response.json({ ...publicNote, title: "What $' and $& mean in sed" })) as typeof fetch
@@ -167,7 +160,6 @@ describe('_worker.js', () => {
     )
   })
 
-  // Search Console reports any non-XML answer as "Sitemap could not be read".
   it('serves the last good sitemap when the backend fails', async () => {
     const store = cache()
     backend()
@@ -207,7 +199,6 @@ describe('_worker.js', () => {
     cache()
     const deadline = new AbortController()
     const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(deadline.signal)
-    // A cold backend: it never answers, and only the deadline ends the wait.
     global.fetch = vi.fn(
       (_input: unknown, init?: RequestInit) =>
         new Promise((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal?.reason))),
@@ -222,7 +213,6 @@ describe('_worker.js', () => {
     expect(await response.text()).toBe(STATIC_ONLY)
   })
 
-  // The worker keeps its own copy of excerpt(); this keeps it describing a note the way the SPA does.
   it('describes a note the same way the SPA does', async () => {
     const body = `line one\n\n  line two ${'word '.repeat(60)}`
     backend()

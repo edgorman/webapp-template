@@ -61,8 +61,6 @@ func TestNewHandler_LeavesGroupedFieldsAlone(t *testing.T) {
 	}
 }
 
-// An attribute a caller names "level" is theirs, not the entry's severity, and must not be mistaken
-// for one.
 func TestNewHandler_CallerLevelAttribute(t *testing.T) {
 	var out bytes.Buffer
 	slog.New(NewHandler(&out)).Info("hello", "level", 3)

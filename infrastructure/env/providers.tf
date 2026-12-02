@@ -1,5 +1,3 @@
-# Applied once per environment (staging/prod), against a state bucket infrastructure/root already
-# created - so unlike that root, this one needs no local-state bootstrap.
 terraform {
   required_version = "1.15.8"
 

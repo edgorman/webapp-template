@@ -1,12 +1,4 @@
-# Monitoring for every service in var.services: an uptime check against the /health endpoint of the
-# Debug Endpoint Contract (public services only; a private one would need the checker to
-# authenticate), alert policies on that check and on Cloud Run's own request metrics, and a dashboard
-# per service. Shared by both environments, so staging and prod are watched the same way and a
-# policy that turns out to be noisy is discovered in staging first (decision 24, docs/decisions).
 
-# Where every alert in this file is sent. One channel per address rather than one channel holding
-# several: a channel is what a policy references, so keeping them separate is what lets a future
-# policy notify a subset without a second channel being created for the same address.
 resource "google_monitoring_notification_channel" "email" {
   for_each = toset(var.alert_notification_emails)
 
@@ -22,19 +14,13 @@ resource "google_monitoring_notification_channel" "email" {
 locals {
   notification_channels = [for c in google_monitoring_notification_channel.email : c.id]
 
-  # <name>-<environment> for each service, as cloud_run.tf names it.
   service_names = { for name, service in google_cloud_run_v2_service.service : name => service.name }
 
-  # The uptime check addresses each Cloud Run service by hostname, so it follows the service rather
-  # than a URL written down here; monitored_resource wants the bare host, without the scheme.
   public_hosts = {
     for name, service in google_cloud_run_v2_service.service :
     name => trimprefix(service.uri, "https://") if var.services[name].public
   }
 
-  # Cloud Run counts every response by code, so these are measured rather than derived from logs.
-  # Each is a count over a five minute window, not a rate: on a site this quiet a rate reads as a
-  # fraction too small to hold in your head, where "more than N in five minutes" can be argued about.
   request_count_alerts = merge([for name, service in local.service_names : {
     "${name}-5xx" = {
       service   = service
@@ -49,8 +35,6 @@ locals {
         the current revision name the cause directly.
       EOT
     }
-    # For the one class of client error that is not browsing: a flood of them is someone probing
-    # with bad tokens or hammering the API into the rate limiter. The threshold is high on purpose.
     "${name}-4xx" = {
       service   = service
       filter    = "metric.label.response_code_class=\"4xx\""
@@ -66,9 +50,6 @@ locals {
         scanner.
       EOT
     }
-    # The narrower half of the one above: a 429 is only ever the service's own rate limiter refusing
-    # a caller (internal/service/ratelimit.go). response_code is an INT64 label, so it is compared as
-    # a number rather than a string.
     "${name}-429" = {
       service   = service
       filter    = "metric.label.response_code=429"
@@ -87,17 +68,13 @@ locals {
   }]...)
 }
 
-# Polls /health from Google's checker regions. This exercises the Debug Endpoint Contract.
 resource "google_monitoring_uptime_check_config" "health" {
   for_each = local.public_hosts
 
   project      = var.gcp_project_id
   display_name = "${local.service_names[each.key]} health"
   timeout      = "10s"
-  # The longest period the check offers, deliberately: the service scales to zero, so every probe
-  # is a request that may cold-start an instance, and a minute-by-minute check would keep one warm
-  # around the clock for no diagnostic gain.
-  period = "900s"
+  period       = "900s"
 
   monitored_resource {
     type = "uptime_url"
@@ -120,18 +97,12 @@ resource "google_monitoring_uptime_check_config" "health" {
     }
   }
 
-  # A 200 alone only proves something is listening on the hostname; the body is what proves the
-  # service itself answered. Matched on the status field rather than the whole payload because the
-  # timestamp and commit fields change on every request by design.
   content_matchers {
     content = "\"status\":\"ok\""
     matcher = "CONTAINS_STRING"
   }
 }
 
-# Fires when the check fails from more than one region at once. More than one is the point: a
-# single failing checker is far more likely to be that checker than the service, and alerting on
-# it would teach the recipient to ignore this alert.
 resource "google_monitoring_alert_policy" "uptime" {
   for_each = google_monitoring_uptime_check_config.health
 
@@ -154,8 +125,6 @@ resource "google_monitoring_alert_policy" "uptime" {
       duration        = "60s"
 
       aggregations {
-        # ALIGN_NEXT_OLDER carries the last result forward across the gaps between probes, and
-        # REDUCE_COUNT_FALSE then counts how many regions that result was a failure in.
         alignment_period     = "1200s"
         per_series_aligner   = "ALIGN_NEXT_OLDER"
         cross_series_reducer = "REDUCE_COUNT_FALSE"
@@ -189,7 +158,6 @@ resource "google_monitoring_alert_policy" "uptime" {
   }
 }
 
-# 5xx, 4xx and 429 counts per service, from local.request_count_alerts.
 resource "google_monitoring_alert_policy" "request_count" {
   for_each = local.request_count_alerts
 
@@ -210,9 +178,7 @@ resource "google_monitoring_alert_policy" "request_count" {
 
       comparison      = "COMPARISON_GT"
       threshold_value = each.value.threshold
-      # The window itself is the duration; requiring the count to stay high for a further period
-      # would only delay an alert that a single window has already established.
-      duration = "0s"
+      duration        = "0s"
 
       aggregations {
         alignment_period     = "300s"
@@ -240,9 +206,6 @@ resource "google_monitoring_alert_policy" "request_count" {
   }
 }
 
-# Latency is measured at the 95th percentile so a single slow request cannot raise it, and the
-# threshold is set well above a cold start: the service scales to zero, so the first request after
-# an idle spell legitimately takes seconds and alerting under that would page for normal behaviour.
 resource "google_monitoring_alert_policy" "latency" {
   for_each = local.service_names
 
@@ -262,8 +225,7 @@ resource "google_monitoring_alert_policy" "latency" {
 
       comparison      = "COMPARISON_GT"
       threshold_value = var.alert_latency_threshold_ms
-      # Held for two windows, so a single burst of cold starts clears itself rather than alerting.
-      duration = "600s"
+      duration        = "600s"
 
       aggregations {
         alignment_period     = "300s"
@@ -296,7 +258,6 @@ resource "google_monitoring_alert_policy" "latency" {
   }
 }
 
-# One place each service's alerts can be clicked through to, showing the same signals side by side.
 resource "google_monitoring_dashboard" "service" {
   for_each = local.service_names
 
@@ -379,9 +340,6 @@ resource "google_monitoring_dashboard" "service" {
             }]
           }
         },
-        # Two tiles to a row, each half the width. The API drops zero positions and fills in
-        # targetAxis = "Y1" on each dataSet, so both are written the way it stores them, or
-        # every plan shows the dashboard changing when nothing has.
         ] : merge(
         { width = 6, height = 4, widget = widget },
         { for k, v in { xPos = (i % 2) * 6, yPos = floor(i / 2) * 4 } : k => v if v != 0 },

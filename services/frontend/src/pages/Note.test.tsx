@@ -35,7 +35,6 @@ describe('Note', () => {
     expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument()
   })
 
-  // A private note the caller may not read is a 404 from the backend, exactly like a missing one.
   it('says not found for a 404', async () => {
     renderNote(vi.fn().mockRejectedValue(new ApiError(404, 'note not found')))
     expect(await screen.findByText('Note not found.')).toBeInTheDocument()

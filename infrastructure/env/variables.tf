@@ -43,7 +43,6 @@ variable "services" {
   }))
 
   validation {
-    # <name>-<environment> is also the runtime service account id, which allows 30 characters.
     condition     = alltrue([for name in keys(var.services) : can(regex("^[a-z][a-z0-9-]{1,23}[a-z0-9]$", name))])
     error_message = "Service names are 3-25 lowercase letters, digits and hyphens, starting with a letter."
   }

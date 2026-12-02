@@ -42,7 +42,6 @@ func TestNote_SetVisibility(t *testing.T) {
 	}
 }
 
-// An empty title is legitimate - the frontend renders those as "(untitled)".
 func TestNote_SetTitle(t *testing.T) {
 	var note Note
 
@@ -60,7 +59,6 @@ func TestNote_SetTitle(t *testing.T) {
 	}
 }
 
-// Whitespace is significant in a body, so it is not trimmed.
 func TestNote_SetBody_PreservesWhitespace(t *testing.T) {
 	var note Note
 
@@ -87,8 +85,6 @@ func TestNote_CanBeReadBy(t *testing.T) {
 		{"private note, owner", Note{OwnerID: "owner", Visibility: VisibilityPrivate}, "owner", true},
 		{"private note, stranger", Note{OwnerID: "owner", Visibility: VisibilityPrivate}, "stranger", false},
 		{"unowned private note, empty uid", Note{Visibility: VisibilityPrivate}, "", false},
-		// A stored note carrying a visibility this build does not know reads as closed rather than
-		// open, which is the way round to get an unrecognised value wrong.
 		{"unrecognised visibility, stranger", Note{OwnerID: "owner", Visibility: "everyone"}, "stranger", false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -99,8 +95,6 @@ func TestNote_CanBeReadBy(t *testing.T) {
 	}
 }
 
-// Writing a note is the owner's alone whatever its visibility - a public note is not one strangers
-// may edit.
 func TestNote_PermissionToWrite(t *testing.T) {
 	note := Note{OwnerID: "owner", Visibility: VisibilityPublic}
 
@@ -116,7 +110,6 @@ func TestNote_PermissionToWrite(t *testing.T) {
 	}
 }
 
-// An unowned note must not be claimed by a caller whose uid is also empty.
 func TestNote_IsOwnedBy_EmptyUIDNeverMatches(t *testing.T) {
 	if (Note{}).IsOwnedBy("") {
 		t.Error("IsOwnedBy(\"\") = true for an unowned note, want false")
@@ -137,7 +130,6 @@ func TestNote_Validate(t *testing.T) {
 	if err := (Note{OwnerID: "owner", Title: strings.Repeat("a", MaxTitleLength+1), Visibility: VisibilityPublic}).Validate(); err == nil {
 		t.Error("Validate with an overlong title = nil, want an error")
 	}
-	// An ownerless note is unwritable by anyone, so it must never reach a repository.
 	if err := (Note{Visibility: VisibilityPublic}).Validate(); err == nil {
 		t.Error("Validate with no owner = nil, want an error")
 	}

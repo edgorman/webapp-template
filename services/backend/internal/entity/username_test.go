@@ -5,9 +5,6 @@ import (
 	"testing"
 )
 
-// A generated name goes straight into storage without passing back through the HTTP layer, so the
-// pools have to be incapable of producing one SetUsername would reject. Rather than sample, this
-// builds the single worst case - the longest word from each pool - and checks that.
 func TestNewUsername_LongestCombinationIsValid(t *testing.T) {
 	longest := func(pool []string) string {
 		var found string
@@ -31,8 +28,6 @@ func TestNewUsername_LongestCombinationIsValid(t *testing.T) {
 	}
 }
 
-// Every word must be storable on its own terms too: lowercase, ASCII, and free of the separator,
-// since a stray one would change how many words a name appears to have.
 func TestUsernamePoolsAreWellFormed(t *testing.T) {
 	for _, pool := range []struct {
 		name  string
@@ -65,7 +60,6 @@ func TestUsernamePoolsAreWellFormed(t *testing.T) {
 }
 
 func TestNewUsername_ShapeAndValidity(t *testing.T) {
-	// Enough draws to exercise a spread of the pools while staying a fast unit test.
 	for range 500 {
 		name := NewUsername()
 
@@ -79,8 +73,6 @@ func TestNewUsername_ShapeAndValidity(t *testing.T) {
 	}
 }
 
-// Two draws being equal is possible but should be rare; a generator stuck on one name would make
-// every sign-up after the first collide.
 func TestNewUsername_Varies(t *testing.T) {
 	seen := make(map[string]bool)
 	for range 100 {

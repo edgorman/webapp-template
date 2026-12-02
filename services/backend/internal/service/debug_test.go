@@ -10,8 +10,6 @@ import (
 	"github.com/edgorman/webapp-template/services/backend/internal/entity"
 )
 
-// wireDebug is what a /debug body carries, spelled out rather than decoded into api.DebugResponse
-// so a renamed field fails here instead of moving with the production type.
 type wireDebug struct {
 	Status      string `json:"status"`
 	Timestamp   string `json:"timestamp"`
@@ -52,7 +50,6 @@ func TestDebug(t *testing.T) {
 	}
 }
 
-// /health and /debug are the same handler, and neither requires a credential.
 func TestHandler_DebugRoutesAreUnauthenticated(t *testing.T) {
 	s := newTestService(nil, nil)
 
@@ -68,7 +65,6 @@ func TestHandler_DebugRoutesAreUnauthenticated(t *testing.T) {
 	}
 }
 
-// Every write sits behind requireAuth.
 func TestHandler_WriteRoutesRequireAuth(t *testing.T) {
 	s := newTestService(nil, nil)
 
@@ -91,8 +87,6 @@ func TestHandler_WriteRoutesRequireAuth(t *testing.T) {
 	}
 }
 
-// Reads admit anonymous callers - they 401 only for a credential that is present but invalid,
-// never merely absent - and see only what is public.
 func TestHandler_ReadRoutesAdmitAnonymousCallers(t *testing.T) {
 	notes := newFakeNoteRepository()
 	notes.seed(
@@ -109,8 +103,6 @@ func TestHandler_ReadRoutesAdmitAnonymousCallers(t *testing.T) {
 	}{
 		{"/notes", http.StatusOK},
 		{"/notes/public", http.StatusOK},
-		// Not a 401, since no credential was required, and not a 403, which would confirm the note
-		// exists: the same 404 a signed-in stranger gets.
 		{"/notes/private", http.StatusNotFound},
 		{"/users/quiet-reading-otter", http.StatusOK},
 	} {

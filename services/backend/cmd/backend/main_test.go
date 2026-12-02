@@ -11,8 +11,6 @@ import (
 	"github.com/edgorman/webapp-template/services/backend/internal/repository/google"
 )
 
-// The development verifier signs anybody in as anybody, so every environment but local must refuse
-// to start with it - including the unset ENVIRONMENT a misconfigured deployment would have.
 func TestTokenVerifier_DevAuthOnlyLocal(t *testing.T) {
 	for _, environment := range []string{"development", "stag", "staging", "prod", "Local", ""} {
 		if verifier, err := tokenVerifier(environment, true, "client"); err == nil {
@@ -32,8 +30,6 @@ func TestTokenVerifier_DevAuthOnlyLocal(t *testing.T) {
 	}
 }
 
-// A request in flight when the context is cancelled (SIGTERM in production) must still be answered,
-// and a signalled shutdown is a clean exit rather than http.ErrServerClosed.
 func TestServe_DrainsInFlightRequests(t *testing.T) {
 	started, release := make(chan struct{}), make(chan struct{})
 	server := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

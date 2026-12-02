@@ -36,7 +36,6 @@ runs:
       with:
         secrets: |-
           cloudflare_api_token: projects/${{ inputs.gcp_project_id }}/secrets/cloudflare_api_token/versions/latest
-    # Looked up directly, with the calling job's sign-in.
     - id: backend
       name: Get Backend URL
       shell: bash
@@ -61,7 +60,6 @@ runs:
         cloudflare_project_name: ${{ inputs.worker_name }}
         cloudflare_account_id: ${{ inputs.cloudflare_account_id }}
         backend_url: ${{ steps.backend.outputs.backend_url }}
-        # Staging runs a commit, so it shows the short SHA; production shows its release tag (decision 13).
         version: ${{ steps.short.outputs.sha }}
         environment: 'staging'
         site_url: ${{ inputs.site_url }}

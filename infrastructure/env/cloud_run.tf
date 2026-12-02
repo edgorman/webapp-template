@@ -1,9 +1,4 @@
-# One Cloud Run service per entry in var.services (services.auto.tfvars.json), each named
-# <name>-<environment> with its own runtime identity (decision 25, docs/decisions).
 
-# A dedicated runtime identity per service, not the default compute service account. Both
-# environments share the project, so its Firestore access is conditioned on this environment's
-# database alone, which keeps staging out of prod's data (decision 20).
 resource "google_service_account" "runtime" {
   for_each = var.services
 
@@ -25,7 +20,6 @@ resource "google_project_iam_member" "runtime_datastore_user" {
   }
 }
 
-# CI needs actAs to attach each service account below; no role in github_cicd.tf covers it.
 resource "google_service_account_iam_member" "runtime_actas" {
   for_each = var.services
 
@@ -83,7 +77,6 @@ resource "google_cloud_run_v2_service" "service" {
   }
 
   lifecycle {
-    # CI deploys the real image, and gcloud stamps client/client_version - neither is real drift.
     ignore_changes = [
       template[0].containers[0].image,
       client,
@@ -92,8 +85,6 @@ resource "google_cloud_run_v2_service" "service" {
   }
 }
 
-# A public service is called directly from the browser, so it's deliberately open rather than
-# invoker-restricted.
 resource "google_cloud_run_v2_service_iam_member" "public" {
   for_each = { for name, service in var.services : name => service if service.public }
 

@@ -15,9 +15,6 @@ import (
 	"github.com/edgorman/webapp-template/services/backend/internal/repository"
 )
 
-// selfHTTPRequest builds a request against /users/me carrying uid as the verified caller. There is
-// no path value to set: the handler takes the owner from the credential, which is the whole point
-// of addressing writes this way.
 func selfHTTPRequest(method, uid string, body []byte) *http.Request {
 	var req *http.Request
 	if body == nil {
@@ -28,21 +25,14 @@ func selfHTTPRequest(method, uid string, body []byte) *http.Request {
 	return withUID(req, uid)
 }
 
-// usernameHTTPRequest sets the {username} path value the way the router would.
 func usernameHTTPRequest(username string) *http.Request {
 	req := httptest.NewRequest(http.MethodGet, "/users/"+username, nil)
 	req.SetPathValue("username", username)
 	return req
 }
 
-// ptr is for UpdateCurrentUserRequest, whose pointers distinguish an omitted field from
-// a cleared one.
 func ptr(s string) *string { return &s }
 
-// wireUser and wireCurrentUser are what a response body actually carries, spelled out here rather
-// than decoded into a production type. Reusing entity.User - which these tests did before the
-// profile moved onto api.User - hid the wire: both sides would move together and a field
-// leaving the body would assert nothing. Declared separately, a rename fails here.
 type wireUser struct {
 	ID        string `json:"id"`
 	Username  string `json:"username"`
@@ -85,8 +75,6 @@ func TestPutUser_CreatesOwnProfile(t *testing.T) {
 	}
 }
 
-// A client trying to backdate its profile must not be able to: createdAt isn't part of
-// userRequest, so it survives from the stored profile.
 func TestPutUser_UpdatePreservesCreatedAt(t *testing.T) {
 	created := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	repo := newFakeUserRepository()
@@ -109,9 +97,6 @@ func TestPutUser_UpdatePreservesCreatedAt(t *testing.T) {
 	}
 }
 
-// There is no id in the path to forge, so a write can only ever land on the caller's own profile.
-// This pins that: two different callers writing the same body get two separate profiles, and
-// neither can name the other.
 func TestPutUser_AlwaysWritesTheCallersOwnProfile(t *testing.T) {
 	repo := newFakeUserRepository()
 	repo.seed(entity.User{ID: "someone-else", Username: "bold-leaping-lynx"})
@@ -147,7 +132,6 @@ func TestPutUser_RejectsOverlongBio(t *testing.T) {
 	}
 }
 
-// The body is decoded before the profile is looked up, so malformed input costs no datastore read.
 func TestPutUser_MalformedBodySkipsTheLookup(t *testing.T) {
 	repo := newFakeUserRepository()
 	s := newTestService(nil, repo)
@@ -179,8 +163,6 @@ func TestDeleteUser_Owner(t *testing.T) {
 	}
 }
 
-// The delete counterpart: the caller's credential picks the target, so another profile is never
-// reachable however the request is shaped.
 func TestDeleteUser_AlwaysDeletesTheCallersOwnProfile(t *testing.T) {
 	repo := newFakeUserRepository()
 	repo.seed(entity.User{ID: "someone-else", Username: "bold-leaping-lynx"})
@@ -189,7 +171,6 @@ func TestDeleteUser_AlwaysDeletesTheCallersOwnProfile(t *testing.T) {
 	rec := httptest.NewRecorder()
 	s.DeleteUser(rec, selfHTTPRequest(http.MethodDelete, "caller", nil))
 
-	// The caller has no profile of its own, so its own delete is the 404 - someone-else survives.
 	if rec.Result().StatusCode != http.StatusNotFound {
 		t.Fatalf("status = %d, want %d", rec.Result().StatusCode, http.StatusNotFound)
 	}
@@ -198,7 +179,6 @@ func TestDeleteUser_AlwaysDeletesTheCallersOwnProfile(t *testing.T) {
 	}
 }
 
-// Firestore deletes are idempotent, so the handler looks the profile up to report a real 404.
 func TestDeleteUser_NotFound(t *testing.T) {
 	s := newTestService(nil, nil)
 
@@ -211,8 +191,6 @@ func TestDeleteUser_NotFound(t *testing.T) {
 	decodeAPIError(t, rec)
 }
 
-// A profile is named by the server at sign-up: the client sends no username and gets a three-word
-// one back.
 func TestPutUser_AssignsAGeneratedUsername(t *testing.T) {
 	repo := newFakeUserRepository()
 	s := newTestService(nil, repo)
@@ -234,7 +212,6 @@ func TestPutUser_AssignsAGeneratedUsername(t *testing.T) {
 		t.Errorf("stored username %q is not valid: %v", stored.Username, err)
 	}
 
-	// The name is reserved as part of the write, so the profile is immediately findable by it.
 	if repo.usernames[stored.UsernameKey()] != "caller" {
 		t.Error("generated username was not reserved for the profile")
 	}
@@ -248,13 +225,10 @@ func TestPutUser_AssignsAGeneratedUsername(t *testing.T) {
 	}
 }
 
-// The generator can collide with a name already taken, so the handler draws again rather than
-// failing the sign-up.
 func TestPutUser_RetriesWhenAGeneratedUsernameCollides(t *testing.T) {
 	repo := newFakeUserRepository()
 	s := newTestService(nil, repo)
 
-	// Reject the first two draws, standing in for names already held by other users.
 	rejected := 0
 	repo.beforePut = func(entity.User) error {
 		if rejected < 2 {
@@ -279,8 +253,6 @@ func TestPutUser_RetriesWhenAGeneratedUsernameCollides(t *testing.T) {
 	}
 }
 
-// Giving up is better than looping forever. It is reported as a server error, not a conflict: the
-// caller sent no username, so it has nothing to correct.
 func TestPutUser_GivesUpAfterRepeatedCollisions(t *testing.T) {
 	repo := newFakeUserRepository()
 	repo.beforePut = func(entity.User) error { return repository.ErrUsernameTaken }
@@ -299,8 +271,6 @@ func TestPutUser_GivesUpAfterRepeatedCollisions(t *testing.T) {
 	}
 }
 
-// A request that says nothing about the username keeps the one the profile already holds, so
-// editing a bio cannot silently rename anybody.
 func TestPutUser_OmittedUsernameIsUnchanged(t *testing.T) {
 	repo := newFakeUserRepository()
 	repo.seed(entity.User{ID: "caller", Username: "sly-dancing-monkey"})
@@ -350,7 +320,6 @@ func TestPutUser_RejectsAUsernameHeldByAnotherUser(t *testing.T) {
 	rec := httptest.NewRecorder()
 	s.PutUser(rec, selfHTTPRequest(http.MethodPut, "caller", body))
 
-	// Differing only in case is still the same name, since uniqueness folds case.
 	if rec.Result().StatusCode != http.StatusConflict {
 		t.Fatalf("status = %d, want %d", rec.Result().StatusCode, http.StatusConflict)
 	}
@@ -395,7 +364,6 @@ func TestGetUser(t *testing.T) {
 	}
 }
 
-// Lookup folds case the same way uniqueness does, so a name typed any way finds its owner.
 func TestGetUser_IgnoresCase(t *testing.T) {
 	repo := newFakeUserRepository()
 	repo.seed(entity.User{ID: "someone", Username: "Sly-Dancing-Monkey"})
@@ -409,7 +377,6 @@ func TestGetUser_IgnoresCase(t *testing.T) {
 	}
 }
 
-// An unclaimed name is a 404, which is also how a client asks whether one is free.
 func TestGetUser_NotFound(t *testing.T) {
 	s := newTestService(nil, nil)
 
@@ -422,8 +389,6 @@ func TestGetUser_NotFound(t *testing.T) {
 	decodeAPIError(t, rec)
 }
 
-// A name that could never be claimed is answered with the rule it breaks, not a bare 404, and
-// costs no datastore lookup.
 func TestGetUser_RejectsAMalformedName(t *testing.T) {
 	repo := newFakeUserRepository()
 	s := newTestService(nil, repo)
@@ -442,7 +407,6 @@ func TestGetUser_RejectsAMalformedName(t *testing.T) {
 	}
 }
 
-// Deleting a profile frees its username for somebody else.
 func TestDeleteUser_ReleasesTheUsername(t *testing.T) {
 	repo := newFakeUserRepository()
 	repo.seed(entity.User{ID: "caller", Username: "sly-dancing-monkey"})
@@ -459,17 +423,12 @@ func TestDeleteUser_ReleasesTheUsername(t *testing.T) {
 	}
 }
 
-// GET /users/me and GET /users/{username} overlap: "me" is a value the wildcard would match. This
-// pins that ServeMux prefers the literal, so a client asking for its own profile is never answered
-// with a lookup for a user named "me".
 func TestHandler_RoutesMeAheadOfTheUsernameWildcard(t *testing.T) {
 	repo := newFakeUserRepository()
 	repo.seed(entity.User{ID: "caller", Username: "sly-dancing-monkey"})
 	repo.seed(entity.User{ID: "someone", Username: "me"})
 	handler := newTestService(nil, repo).Handler()
 
-	// fakeVerifier resolves any credential to uid "caller", so this reaches GetCurrentUser as the
-	// signed-in caller rather than as a lookup of the profile named "me".
 	req := httptest.NewRequest(http.MethodGet, "/users/me", nil)
 	req.Header.Set(authorizationHeader, bearerPrefix+"token")
 	req.Header.Set(authorizationProviderHeader, string(providerGoogle))
@@ -489,7 +448,6 @@ func TestHandler_RoutesMeAheadOfTheUsernameWildcard(t *testing.T) {
 	}
 }
 
-// The wildcard still serves everybody else, anonymously.
 func TestHandler_RoutesUsernameLookups(t *testing.T) {
 	repo := newFakeUserRepository()
 	repo.seed(entity.User{ID: "someone", Username: "sly-dancing-monkey"})
@@ -510,7 +468,6 @@ func TestHandler_RoutesUsernameLookups(t *testing.T) {
 	}
 }
 
-// A profile is never addressable by the Google sub it is keyed by.
 func TestHandler_RejectsLookupByID(t *testing.T) {
 	repo := newFakeUserRepository()
 	repo.seed(entity.User{ID: "123456789", Username: "sly-dancing-monkey"})
@@ -519,7 +476,6 @@ func TestHandler_RejectsLookupByID(t *testing.T) {
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/users/123456789", nil))
 
-	// The id matches the username wildcard, so it reaches GetUser and finds nothing claiming it.
 	if rec.Result().StatusCode != http.StatusNotFound {
 		t.Fatalf("status = %d, want %d", rec.Result().StatusCode, http.StatusNotFound)
 	}
@@ -540,14 +496,11 @@ func TestGetCurrentUser(t *testing.T) {
 	if err := json.NewDecoder(rec.Body).Decode(&got); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
-	// This route is how a client learns the name it was given, so the username has to come back.
 	if got.Username != "sly-dancing-monkey" {
 		t.Errorf("Username = %q, want %q", got.Username, "sly-dancing-monkey")
 	}
 }
 
-// A signed-in caller who has not created a profile yet gets a 404, which is how the frontend knows
-// to send them through profile setup.
 func TestGetCurrentUser_NotFound(t *testing.T) {
 	s := newTestService(nil, nil)
 
@@ -560,8 +513,6 @@ func TestGetCurrentUser_NotFound(t *testing.T) {
 	decodeAPIError(t, rec)
 }
 
-// "me" addresses the caller's own profile, so no user may hold it - a rename to it is refused with
-// the field named, not silently ignored.
 func TestPutUser_RejectsAReservedUsername(t *testing.T) {
 	s := newTestService(nil, nil)
 
@@ -577,8 +528,6 @@ func TestPutUser_RejectsAReservedUsername(t *testing.T) {
 	}
 }
 
-// A username sent as "" is a name SetUsername rejects, not an omission - answering it with a silent
-// success would leave a client believing it had cleared a field that cannot be empty.
 func TestPutUser_RejectsAnExplicitlyEmptyUsername(t *testing.T) {
 	repo := newFakeUserRepository()
 	repo.seed(entity.User{ID: "caller", Username: "sly-dancing-monkey"})
@@ -598,7 +547,6 @@ func TestPutUser_RejectsAnExplicitlyEmptyUsername(t *testing.T) {
 	}
 }
 
-// An omitted username keeps the one held, which is what makes a bio-only edit safe.
 func TestPutUser_OmittedUsernameKeepsTheStoredName(t *testing.T) {
 	repo := newFakeUserRepository()
 	repo.seed(entity.User{ID: "caller", Username: "sly-dancing-monkey"})
@@ -615,8 +563,6 @@ func TestPutUser_OmittedUsernameKeepsTheStoredName(t *testing.T) {
 	}
 }
 
-// The response body is the contract, so these two pin it whole rather than field by field: a
-// change to what a client receives shows up here rather than as a frontend bug.
 func TestGetUser_WireBody(t *testing.T) {
 	at := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 	repo := newFakeUserRepository()
@@ -643,8 +589,6 @@ func TestGetCurrentUser_WireBody(t *testing.T) {
 	assertJSONBody(t, rec, want)
 }
 
-// eraseFixture is an account ("caller") with a public and a private note, beside another
-// account's note - everything DeleteUser has to find, and something it must not.
 type eraseFixture struct {
 	s     *Service
 	notes *fakeNoteRepository
@@ -698,8 +642,6 @@ func TestDeleteUser_ErasesEverythingTheAccountCreated(t *testing.T) {
 	f.assertErased(t)
 }
 
-// A deletion cut off partway leaves the profile in place, so sending it again finds the account and
-// finishes the job rather than answering 404 over half-erased content.
 func TestDeleteUser_RetryFinishesAPartialErasure(t *testing.T) {
 	f := newEraseFixture()
 	f.notes.deleteOwnedErr = errors.New("firestore unavailable")
@@ -713,7 +655,6 @@ func TestDeleteUser_RetryFinishesAPartialErasure(t *testing.T) {
 	f.assertErased(t)
 }
 
-// Every write route reads its body through readJSON, so one route stands for all of them.
 func TestPutUser_RejectsOversizedBody(t *testing.T) {
 	s := newTestService(nil, newFakeUserRepository())
 

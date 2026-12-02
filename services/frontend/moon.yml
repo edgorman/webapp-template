@@ -3,14 +3,10 @@ language: 'typescript'
 layer: 'application'
 stack: 'frontend'
 tags: ['typescript']
-# Full source path, not 'api' - the workspace uses globFormat: 'source-path'.
 dependsOn: ['packages/api']
 
-# The typescript toolchain stays off: its sync rewrites the hand-maintained tsconfig references.
 toolchains:
   typescript: false
-# moon's own dependency install is off workspace-wide (.moon/toolchains.yml), so `install` is the
-# one `npm ci` every task depends on.
 
 fileGroups:
   sources: ['src/**/*', 'public/**/*', 'worker/**/*', 'e2e/**/*', 'index.html', 'vite.config.ts', 'playwright.config.ts', 'wrangler.jsonc']
@@ -33,21 +29,16 @@ tasks:
   test:
     command: 'npm test'
     deps: ['install']
-    # An external project input, not a dependsOn relation: `--affected` doesn't follow graph relations,
-    # and a spec-only edit must still mark this task affected (decision 6).
     inputs: ['@group(sources)', '@group(configs)', 'project://packages/api']
   build:
     command: 'npm run build'
     deps: ['install']
     inputs: ['@group(sources)', '@group(configs)']
-    # The whole folder, not a glob: moon deletes files under `outputs` that don't match on hydration.
     outputs: ['dist']
   dev:
     command: 'npm run dev'
     deps: ['install']
     preset: 'server'
-  # A marker task, like the deploy-*:plan ones: its 'inputs' decide whether a merge rebuilds the
-  # bundle or reuses the last release's (push-commit.yaml's `changed` job, decision 12).
   publish:
     command: 'noop'
     inputs:
@@ -60,7 +51,6 @@ tasks:
     options:
       cache: false
 
-  # Marker for security.yaml's frontend job: npm audit reads the lockfile and the API types.
   scan:
     command: 'noop'
     inputs:

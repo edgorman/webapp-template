@@ -6,7 +6,6 @@ import (
 	"time"
 )
 
-// entity.User's json tags are the field names debug output and logs carry, so a rename shows here.
 func TestJSONFieldNamesMatchFrontendContract(t *testing.T) {
 	at := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 

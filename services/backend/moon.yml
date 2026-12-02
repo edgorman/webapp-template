@@ -3,7 +3,6 @@ language: 'go'
 layer: 'application'
 stack: 'backend'
 tags: ['go']
-# Full source path, not 'api' - the workspace uses globFormat: 'source-path'.
 dependsOn: ['packages/api']
 
 fileGroups:
@@ -18,16 +17,11 @@ tasks:
     inputs: ['@group(sources)']
   test:
     command: 'go test ./...'
-    # An external project input, not a dependsOn relation: `--affected` doesn't follow graph relations,
-    # and a spec-only edit must still mark this task affected (decision 6). The emulator's address is
-    # an input too, since with it set the Firestore tests run instead of skipping.
     inputs: ['@group(sources)', 'project://packages/api', '$FIRESTORE_EMULATOR_HOST']
   build:
     command: 'go build ./...'
     inputs: ['@group(sources)']
   image:
-    # Matches backend-deploy's --build-arg COMMIT_SHA; the context stays './' so a standalone
-    # `docker build services/backend` works too.
     script: 'docker build --build-arg COMMIT_SHA="${COMMIT_SHA:-unknown}" -t backend:${COMMIT_SHA:-local} .'
     inputs: ['@group(sources)', 'Dockerfile', '.dockerignore']
     options:
@@ -38,8 +32,6 @@ tasks:
     env:
       FIRESTORE_DATABASE: 'stag'
     preset: 'server'
-  # The backend with no GCP credentials: the Firestore emulator must already be running and sign-in
-  # is the development token (see "Running locally" in README.md).
   dev-local:
     command: 'go run ./cmd/backend'
     env:
@@ -49,8 +41,6 @@ tasks:
       ENVIRONMENT: 'local'
       DEV_AUTH: 'true'
     preset: 'server'
-  # A marker task, like the deploy-*:plan ones: its 'inputs' decide whether a merge rebuilds the
-  # image or reuses the last release's (push-commit.yaml's `changed` job, decision 12).
   publish:
     command: 'noop'
     inputs:
@@ -62,7 +52,6 @@ tasks:
     options:
       cache: false
 
-  # Marker for security.yaml's go job (decision 8): affected when govulncheck or gosec has new code to read.
   scan-go:
     command: 'noop'
     inputs:
@@ -74,7 +63,6 @@ tasks:
     options:
       cache: false
 
-  # Marker for security.yaml's image job.
   scan-image:
     command: 'noop'
     inputs:

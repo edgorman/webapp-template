@@ -13,10 +13,6 @@ type State =
 
 const EMPTY: NoteRequest = { title: '', body: '', visibility: 'public' }
 
-/**
- * Writes a new note at /note/new, or edits the one at /note/:id/edit. The backend decides every
- * write; the ownership check here only keeps a form off the screen for someone who would be told no.
- */
 export function NoteEditor() {
   const { id } = useParams<{ id: string }>()
   const { api, user, profile, authError, authReady, renderSignInButton } = useApp()
@@ -62,7 +58,6 @@ export function NoteEditor() {
       </div>
     )
   }
-  // Ownership is told by username, which arrives with the caller's profile shortly after sign-in.
   if (state.phase === 'loading' || (id && !profile)) {
     return (
       <div className="page">

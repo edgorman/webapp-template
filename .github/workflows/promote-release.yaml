@@ -1,8 +1,5 @@
 name: 'Promote Release'
 
-# Deploys a release to production from the commit-SHA artifacts already in the stores:
-# push-release.yaml calls it when release-please cuts a release, and it is run by hand to roll back
-# (or finish a failed promotion) with an earlier release tag. Nothing is rebuilt (decisions 11, 13).
 on:
   workflow_call:
     inputs:
@@ -29,9 +26,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Resolves what is being deployed; a manual run names only the tag.
   target:
-    # Every later job needs this one, so skipping it skips the promotion before root's bootstrap.
     if: vars.WORKLOAD_IDENTITY_PROVIDER != ''
     runs-on: ubuntu-latest
     outputs:
@@ -53,11 +48,9 @@ jobs:
           test -n "$sha" || { echo "::error::No commit for tag $TAG."; exit 1; }
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
-          # The services that release ran (decision 25), so a rollback deploys its own list.
           services=$(git show "$sha:infrastructure/env/services.auto.tfvars.json" | jq -c '.services | keys')
           echo "services=$services" >> "$GITHUB_OUTPUT"
 
-  # Step 1: infra applies before any service is touched, re-planned in the job (decision 16).
   infrastructure-prod:
     needs: target
     runs-on: ubuntu-latest
@@ -81,8 +74,6 @@ jobs:
           TF_VAR_google_client_id: ${{ vars.GOOGLE_CLIENT_ID }}
           TF_VAR_ci_service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}
 
-  # Step 2: deploy the commit-SHA image staging ran, one leg per service in that release's
-  # services.auto.tfvars.json.
   services:
     name: services-${{ matrix.service }}
     needs: [target, infrastructure-prod]
@@ -105,7 +96,6 @@ jobs:
         with:
           workload_identity_provider: ${{ vars.WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}
-      # The release-<version> tag is for retention only (decision 23); the deploy goes by commit SHA.
       - name: Tag the image with its release
         env:
           RELEASE: ${{ needs.target.outputs.tag }}
@@ -118,8 +108,6 @@ jobs:
           service_name: '${{ matrix.service }}-prod'
           image: '${{ env.IMAGE }}:${{ needs.target.outputs.sha }}'
 
-  # Step 3, once the backend is live: fetch the commit-SHA folder from the bucket and deploy
-  # it, with config.json written from the backend's URL.
   services-frontend:
     needs: [target, infrastructure-prod, services]
     runs-on: ubuntu-latest

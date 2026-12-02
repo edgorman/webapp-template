@@ -3,34 +3,26 @@ dependsOn: ['infra-root']
 tags: ['deployment']
 
 tasks:
-  # Marker for pull-request.yaml's plan job: 'inputs' define what reaches this
-  # environment's PR plan. Only the plan's own action and workflow are listed.
   plan:
     command: 'noop'
     inputs:
       - 'terraform.tfbackend'
       - 'terraform.tfvars'
       - 'project://infra-root'
-      # Read by root for the registry's per-image cleanup policies.
       - '/infrastructure/env/services.auto.tfvars.json'
       - '/.github/actions/terraform-pull-request/**/*'
       - '/.github/workflows/pull-request.yaml'
     options:
       cache: false
 
-  # Marker for push-commit.yaml's apply job: 'inputs' define what reaches this
-  # environment's apply on a merge. Only the apply's own actions and workflow are listed.
   apply:
     command: 'noop'
     inputs:
       - 'terraform.tfbackend'
       - 'terraform.tfvars'
       - 'project://infra-root'
-      # Read by root for the registry's per-image cleanup policies.
       - '/infrastructure/env/services.auto.tfvars.json'
       - '/.github/actions/terraform-push-commit/**/*'
       - '/.github/workflows/push-commit.yaml'
     options:
-      # Never runInCI: false: moon treats such a task as never affected in CI, which would hide it from
-      # the `changed` jobs' `moon query affected` (decision 7).
       cache: false

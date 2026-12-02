@@ -19,8 +19,6 @@ describe('Landing', () => {
     expect(screen.getByText(/No backend deployed yet/)).toBeInTheDocument()
   })
 
-  // The backend answers newest first; Landing renders the page as it arrives rather than
-  // re-sorting it.
   it('renders notes in the order the backend returns them, each linked by id', async () => {
     const notes = [note({ id: 'new', title: 'New note' }), note({ id: 'old', title: 'Old note' })]
     renderWithApp(<Landing />, { context: { api: fakeApi(vi.fn().mockResolvedValue(page(notes))) } })
@@ -40,8 +38,6 @@ describe('Landing', () => {
     expect(await screen.findByText('boom')).toBeInTheDocument()
   })
 
-  // Clicking "Load more" continues from the last note already shown, and appends rather than
-  // replaces what is on screen.
   it('requests one page, then appends the next on "Load more"', async () => {
     const first = note({ id: 'first', title: 'First', createdAt: '2026-08-20T00:00:00Z' })
     const second = note({ id: 'second', title: 'Second', createdAt: '2026-01-01T00:00:00Z' })

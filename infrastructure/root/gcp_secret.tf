@@ -1,13 +1,4 @@
-# The tokens CI needs after the one-time manual bootstrap, each in Secret Manager so a workflow reads
-# it with its identity instead of from a GitHub Actions secret. Each secret waits for the Secret
-# Manager API, which the same bootstrap apply enables.
-#
-# The plan identity reads neither: a pull request's workflow runs with it, and a token it could read
-# would be readable by anyone who can push a branch. A PR plan is therefore planned without
-# refreshing, against placeholder tokens (see terraform-pull-request), and secret_data is ignored
-# below so those placeholders never show as a change.
 
-# The GitHub PAT: Terraform's github provider, release-please and Renovate. Read by deploy and renovate.
 resource "google_secret_manager_secret" "github_provider_token" {
   project   = google_project.project.project_id
   secret_id = "github_provider_token"
@@ -19,7 +10,6 @@ resource "google_secret_manager_secret" "github_provider_token" {
   depends_on = [google_project_service.services]
 }
 
-# Set at bootstrap. To rotate it, add a new version in Secret Manager: workflows read `latest`.
 resource "google_secret_manager_secret_version" "github_provider_token_v1" {
   secret      = google_secret_manager_secret.github_provider_token.id
   secret_data = var.github_provider_token
@@ -41,7 +31,6 @@ resource "google_secret_manager_secret_iam_member" "github_provider_token_access
   member    = "serviceAccount:${each.value}"
 }
 
-# The Cloudflare API token: Terraform's cloudflare provider and wrangler. Read by deploy.
 resource "google_secret_manager_secret" "cloudflare_api_token" {
   project   = google_project.project.project_id
   secret_id = "cloudflare_api_token"

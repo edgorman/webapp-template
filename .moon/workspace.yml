@@ -2,7 +2,7 @@ $schema: './cache/schemas/workspace.json'
 versionConstraint: '>=2.5.0 <3'
 
 projects:
-  globFormat: 'source-path'   # avoid folder-name ID collisions (v2.0+)
+  globFormat: 'source-path'
   globs:
     - 'services/*/moon.yml'
     - 'packages/*/moon.yml'
@@ -17,5 +17,5 @@ projects:
 vcs:
   client: 'git'
   provider: 'github'
-  defaultBranch: 'main'     # moon's default is 'master'. This must be set
-  sync: false               # never install git hooks for contributors
+  defaultBranch: 'main'
+  sync: false

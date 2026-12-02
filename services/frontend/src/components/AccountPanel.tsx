@@ -12,10 +12,6 @@ const CloseIcon = () => (
   </svg>
 )
 
-/**
- * Renames the caller. Every account is given a generated username at sign-up (see AppProvider), so
- * this is the only place one is chosen.
- */
 function UsernameForm() {
   const { api, profile, setProfile } = useApp()
   const [username, setUsername] = useState(profile?.username ?? '')
@@ -55,9 +51,6 @@ interface Props {
   onClose: () => void
 }
 
-/** The account overlay opened from NavBar's account button: sign in/out, the username, a New note
- * shortcut, and (pinned to the bottom, see .panel-deploy-info) this build's release tag and
- * staging badge. */
 export function AccountPanel({ onClose }: Props) {
   const { user, profile, authError, authReady, renderSignInButton, signOut, config } = useApp()
   const { version, environment, githubRepo } = config
@@ -91,7 +84,6 @@ export function AccountPanel({ onClose }: Props) {
                 <div className="text-muted panel-identity-email">{user.email}</div>
               </div>
             </div>
-            {/* Keyed by the username, so the field resets to whatever the profile now holds. */}
             <UsernameForm key={profile?.username} />
             <Link to="/note/new" className="btn btn-primary btn-block" onClick={onClose}>
               New note
@@ -109,8 +101,6 @@ export function AccountPanel({ onClose }: Props) {
 
         {(version || environment === 'staging') && (
           <div className="panel-deploy-info">
-            {/* Only staging says so - a production reader has no reason to be told they're on
-                production. */}
             {environment === 'staging' && <span className="tag tag-outline">staging</span>}
             {version && githubRepo && (
               <a

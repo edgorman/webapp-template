@@ -11,7 +11,6 @@ function mockFetch(response: Response) {
   return fetchMock
 }
 
-/** The Request the client handed to fetch. */
 const sent = (fetchMock: ReturnType<typeof mockFetch>, call = 0) => fetchMock.mock.calls[call][0] as Request
 
 const originalFetch = globalThis.fetch
@@ -33,8 +32,6 @@ describe('createApi', () => {
     expect(request.headers.get('Authorization-Provider')).toBe('google')
   })
 
-  // Only the params a caller actually sets end up on the query string, so a bare `listNotes()`
-  // still reads as a plain `/notes` request above.
   it('carries listNotes params on the query string', async () => {
     const fetchMock = mockFetch(json({ notes: [], hasMore: false }))
 
@@ -61,14 +58,12 @@ describe('createApi', () => {
     expect(await request.json()).toEqual({ title: 'Hello', body: '', visibility: 'public' })
   })
 
-  // 204 has no body, so parsing it as JSON would throw.
   it('returns without parsing a body on 204', async () => {
     mockFetch(new Response(null, { status: 204 }))
 
     await expect(createApi('https://api.example.com', authHeaders).deleteNote('note1')).resolves.toBeUndefined()
   })
 
-  // The status is what lets a caller treat "no profile yet" differently from a real failure.
   it('throws an ApiError carrying the status and the API error message', async () => {
     mockFetch(json({ error: 'user not found' }, 404))
 

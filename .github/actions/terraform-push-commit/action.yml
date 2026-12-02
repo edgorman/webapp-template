@@ -11,8 +11,6 @@ inputs:
 runs:
   using: "composite"
   steps:
-    # TF_VAR_* values come from the calling step's `env:`.
-    # The version comes from .prototools.
     - id: terraform-version
       name: Read the Terraform version
       shell: bash
@@ -22,7 +20,6 @@ runs:
       uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4
       with:
         terraform_version: ${{ steps.terraform-version.outputs.version }}
-        # Off, so `terraform show` writes only Terraform's own output to the job summary.
         terraform_wrapper: false
 
     - name: Terraform Init
@@ -32,8 +29,6 @@ runs:
         terraform init \
           -backend-config="${{ github.workspace }}/${{ inputs.config_directory }}/terraform.tfbackend"
 
-    # Plans and applies in this one job, from this commit (decision 16). The plan is shown in the job
-    # summary; applying a plan with no changes does nothing.
     - name: Terraform Plan And Apply
       shell: bash
       working-directory: ${{ inputs.terraform_directory }}

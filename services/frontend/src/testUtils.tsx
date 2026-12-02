@@ -23,13 +23,10 @@ export function fakeAppContext(overrides: Partial<AppContextValue> = {}): AppCon
 
 interface Options {
   context?: Partial<AppContextValue>
-  /** The URL to render at. Defaults to '/'. */
   route?: string
-  /** The route pattern matched against `route`, for pages that read useParams(). Defaults to `route`. */
   path?: string
 }
 
-/** Renders a page or component inside a fake AppContext and a router, without real auth/fetch wiring. */
 export function renderWithApp(ui: ReactElement, { context, route = '/', path = route }: Options = {}) {
   return render(
     <MemoryRouter initialEntries={[route]}>
@@ -42,7 +39,6 @@ export function renderWithApp(ui: ReactElement, { context, route = '/', path = r
   )
 }
 
-/** A public note with every field filled in, for a test to override what it cares about. */
 export function note(overrides: Partial<Note> = {}): Note {
   return {
     id: 'note1',

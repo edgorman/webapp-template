@@ -2,7 +2,6 @@ import { Link } from 'react-router-dom'
 import { notePath, type Note } from '../lib/api'
 import { formatDate, snippetFrom } from '../lib/format'
 
-/** The newest-first list of notes on the landing page. */
 export function FeedList({ notes }: { notes: Note[] }) {
   return (
     <div>

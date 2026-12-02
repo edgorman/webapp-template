@@ -1,6 +1,4 @@
 $schema: '../cache/schemas/tasks.json'
 
-# Inherited by every project. A task's `inputs` never list its own moon.yml, so without this an edit
-# to a task's command left it unaffected and a broken command merged green.
 implicitInputs:
   - 'moon.yml'

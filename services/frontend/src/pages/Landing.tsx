@@ -12,10 +12,6 @@ type State =
   | { phase: 'error'; message: string }
   | { phase: 'ready'; notes: Note[]; hasMore: boolean; loadingMore: boolean; loadMoreError?: string }
 
-/**
- * The most recent notes the caller can read, newest first, one page at a time - the backend pages
- * `GET /notes` so this never fetches more than a screen's worth in one call.
- */
 export function Landing() {
   const { api } = useApp()
   const [state, setState] = useState<State>(api ? { phase: 'loading' } : { phase: 'unconfigured' })

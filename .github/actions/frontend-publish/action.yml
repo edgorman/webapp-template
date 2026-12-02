@@ -16,8 +16,6 @@ inputs:
 runs:
   using: "composite"
   steps:
-    # One folder serves both environments: promotion fetches the folder staging ran, with nothing to
-    # rebuild. config.json is never part of it (see frontend-deploy), so it stays environment-neutral.
     - name: Publish To Bucket
       shell: bash
       run: |

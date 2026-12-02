@@ -31,8 +31,6 @@ runs:
       shell: bash
       run: echo "ref=${{ inputs.gcp_region }}-docker.pkg.dev/${{ inputs.gcp_project_id }}/backend/${{ inputs.image_name }}:${{ inputs.image_tag }}" >> "$GITHUB_OUTPUT"
 
-    # Adds a tag to the existing image version: no new bytes, so retention's keep-N window
-    # (decision 23) only counts real builds.
     - id: reuse
       name: Reuse Image
       if: inputs.reuse_from != ''
@@ -57,7 +55,6 @@ runs:
           -t "${{ steps.image.outputs.ref }}" \
           services/backend
 
-    # Promotion later deploys this same tag to prod: nothing is rebuilt or copied.
     - name: Push Image
       if: steps.reuse.outputs.reused != 'true'
       shell: bash

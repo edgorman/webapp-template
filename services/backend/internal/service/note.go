@@ -10,10 +10,6 @@ import (
 	"github.com/edgorman/webapp-template/services/backend/internal/repository"
 )
 
-// noteResponse is the wire shape of a single note: what GetNote, CreateNote and UpdateNote answer
-// with, and what each entry of a NotePage carries. author is the owner's username, resolved on read
-// (see usernamesFor), since the uid a note records its owner by is never public. Times are UTC, so
-// they always render with a "Z".
 func noteResponse(note entity.Note, author string) api.Note {
 	return api.Note{
 		Id:             note.ID,
@@ -26,9 +22,6 @@ func noteResponse(note entity.Note, author string) api.Note {
 	}
 }
 
-// usernamesFor resolves the username behind each uid, looking up each distinct one once, so a feed
-// dominated by one author costs one read rather than one per row. A missing profile is an empty
-// username rather than a failed request: writing a note never required one.
 func (s *Service) usernamesFor(ctx context.Context, uids []string) (map[string]string, error) {
 	usernames := make(map[string]string)
 	for _, uid := range uids {
@@ -49,7 +42,6 @@ func (s *Service) usernamesFor(ctx context.Context, uids []string) (map[string]s
 	return usernames, nil
 }
 
-// writeNote answers with a single note and its author.
 func (s *Service) writeNote(w http.ResponseWriter, r *http.Request, status int, note entity.Note) {
 	authors, err := s.usernamesFor(r.Context(), []string{note.OwnerID})
 	if err != nil {
@@ -59,9 +51,6 @@ func (s *Service) writeNote(w http.ResponseWriter, r *http.Request, status int, 
 	writeJSON(w, status, noteResponse(note, authors[note.OwnerID]))
 }
 
-// decodeNoteRequest reads a note body and applies it to note through the entity's setters,
-// writing the error response and returning false if it is malformed. The id, owner and timestamps
-// are decided by the server, so api.NoteRequest carries none of them.
 func decodeNoteRequest(w http.ResponseWriter, r *http.Request, note *entity.Note) bool {
 	var body api.NoteRequest
 	if !readJSON(w, r, &body) {
@@ -85,14 +74,6 @@ func decodeNoteRequest(w http.ResponseWriter, r *http.Request, note *entity.Note
 	return true
 }
 
-// requireNotePermission loads the note with the given id and checks the caller holds the
-// named permission on it (see entity.Note.Permission), writing the error response and returning
-// false otherwise.
-//
-// Readability is checked first whatever the action, and a caller who fails it is shown the same
-// "not found" a missing note gets rather than the 403 they were really refused with, so a refusal
-// never confirms that a private note exists. Only once a note is visible to the caller does a
-// failed check become a 403, which reveals nothing they did not already know.
 func (s *Service) requireNotePermission(w http.ResponseWriter, r *http.Request, id string, action entity.Action) (entity.Note, bool) {
 	note, err := s.notes.Get(r.Context(), id)
 	if err != nil && !errors.Is(err, repository.ErrNotFound) {
@@ -112,12 +93,8 @@ func (s *Service) requireNotePermission(w http.ResponseWriter, r *http.Request, 
 	return note, true
 }
 
-// listNotesDefaultLimit is the page size ListNotes applies when a caller sends no `limit`.
 const listNotesDefaultLimit = 20
 
-// listParams turns the bound query string into the repository's paging: `limit` bounds the page
-// (the generated route has already rejected one that is not an integer) and `startAfter` continues
-// one. A limit below one is a 400 rather than silently ignored.
 func listParams(query api.ListNotesParams) (repository.ListParams, error) {
 	params := repository.ListParams{Limit: listNotesDefaultLimit}
 
@@ -134,7 +111,6 @@ func listParams(query api.ListNotesParams) (repository.ListParams, error) {
 	return params, nil
 }
 
-// ListNotes returns one page of the notes the caller may read, newest first.
 func (s *Service) ListNotes(w http.ResponseWriter, r *http.Request, query api.ListNotesParams) {
 	params, err := listParams(query)
 	if err != nil {
@@ -158,7 +134,6 @@ func (s *Service) ListNotes(w http.ResponseWriter, r *http.Request, query api.Li
 		return
 	}
 
-	// Built as a non-nil slice, so an empty page is an empty JSON array rather than null.
 	page := api.NotePage{Notes: make([]api.Note, 0, len(notes)), HasMore: hasMore}
 	for _, note := range notes {
 		page.Notes = append(page.Notes, noteResponse(note, authors[note.OwnerID]))
@@ -166,7 +141,6 @@ func (s *Service) ListNotes(w http.ResponseWriter, r *http.Request, query api.Li
 	writeJSON(w, http.StatusOK, page)
 }
 
-// GetNote returns a single note, provided the caller may read it.
 func (s *Service) GetNote(w http.ResponseWriter, r *http.Request, id string) {
 	note, ok := s.requireNotePermission(w, r, id, entity.ActionRead)
 	if !ok {
@@ -175,12 +149,8 @@ func (s *Service) GetNote(w http.ResponseWriter, r *http.Request, id string) {
 	s.writeNote(w, r, http.StatusOK, note)
 }
 
-// CreateNote makes a new note owned by the caller.
 func (s *Service) CreateNote(w http.ResponseWriter, r *http.Request) {
 	note := entity.Note{OwnerID: uidFromContext(r.Context())}
-	// A note is created owned by whoever asked, so what this excludes is a caller with no uid,
-	// which requireAuth has already refused. Asking anyway keeps creating a note in the same table
-	// as every other action rather than being the one rule nothing writes down.
 	if !requirePermission(w, r, note.Permission(entity.ActionCreate)) {
 		return
 	}
@@ -196,8 +166,6 @@ func (s *Service) CreateNote(w http.ResponseWriter, r *http.Request) {
 	s.writeNote(w, r, http.StatusCreated, created)
 }
 
-// UpdateNote replaces a note's client-settable fields. Because the request is applied to the
-// stored note, the id, owner and createdAt carry over untouched.
 func (s *Service) UpdateNote(w http.ResponseWriter, r *http.Request, id string) {
 	note, ok := s.requireNotePermission(w, r, id, entity.ActionUpdate)
 	if !ok {
@@ -219,7 +187,6 @@ func (s *Service) UpdateNote(w http.ResponseWriter, r *http.Request, id string) 
 	s.writeNote(w, r, http.StatusOK, updated)
 }
 
-// DeleteNote removes a note. Only the owner may delete it.
 func (s *Service) DeleteNote(w http.ResponseWriter, r *http.Request, id string) {
 	note, ok := s.requireNotePermission(w, r, id, entity.ActionDelete)
 	if !ok {
