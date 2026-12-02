@@ -56,12 +56,8 @@ func run(ctx context.Context) error {
 	defer client.Close()
 
 	api := service.New(
-		service.Config{
-			Environment:   environment,
-			Commit:        commit,
-			AllowedOrigin: os.Getenv("CORS_ALLOWED_ORIGIN"),
-		},
-		firestore.NewNoteRepository(client),
+		service.Config{Environment: environment, Commit: commit},
+		firestore.NewRepositories(client),
 		firestore.NewUserRepository(client),
 		verifier,
 	)

@@ -539,3 +539,20 @@ a {
 .site-footer a {
   color: inherit;
 }
+
+.note-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.note-header {
+  padding-bottom: var(--space-4);
+}
+
+.editor-actions {
+  display: flex;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}

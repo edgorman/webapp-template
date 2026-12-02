@@ -39,3 +39,9 @@ test('/robots.txt and /sitemap.xml answer', async ({ page, request }) => {
   expect(root).toBe('urlset')
   expect(xml).toContain('<loc>')
 })
+
+test('/api reaches the private backend through the Worker', async ({ request }) => {
+  const response = await request.get('/api/health')
+  expect(response.ok()).toBe(true)
+  expect(await response.json()).toMatchObject({ status: 'ok' })
+})

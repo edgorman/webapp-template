@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router-dom'
 import type { Api, CurrentUser } from '../lib/api'
 import { note, renderWithApp } from '../testUtils'
-import { NoteEditor } from './NoteEditor'
+import { NoteEditor } from '../gen/pages/NoteEditor'
 
 const user = { id: 'uid-1', email: 'a@b.com', name: 'Ada' }
 const profile: CurrentUser = {

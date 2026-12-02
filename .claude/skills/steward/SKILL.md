@@ -22,7 +22,7 @@ moon ci --base origin/main packages/api:breaking
 
 ## Required checks
 
-Three checks are required (`.github/settings.yml`): `required`, the last job of `.github/workflows/pull-request.yaml`, and `pr-title` and `api-breaking` from `.github/workflows/conventions.yaml`. `required` fails only when a job before it (`lint-check`, `test`, `api-drift`, `infrastructure-*`) failed or was cancelled; a job its `if:` skips reports "skipped", which counts as passing. Read the failing job's own log, not `required`'s.
+Three checks are required (`.github/settings.yml`): `pull-request / required`, the last job of `.github/workflows/reusable-pull-request.yaml`, and `conventions / pr-title` and `conventions / api-breaking` from `.github/workflows/reusable-conventions.yaml`. `required` fails only when a job before it (`lint-check`, `test`, `api-drift`, `infrastructure-*`) failed or was cancelled; a job its `if:` skips reports "skipped", which counts as passing. Read the failing job's own log, not `required`'s.
 
 | Check | What a failure means | Fix |
 |---|---|---|
@@ -36,7 +36,7 @@ Three checks are required (`.github/settings.yml`): `required`, the last job of 
 | `lint-check` → `root:go-version-sync` | `.prototools`'s `go` pin and `services/backend/go.mod`'s `go` line differ | Change both. Also bump `FROM golang:X-alpine` in `services/backend/Dockerfile` |
 | `test` → `:test` | `go test` or Vitest | A real failure. Root-cause it |
 | `test` → `services/backend:image` | The Docker build | Usually a Go version or a file missing from the build context |
-| `api-drift` | Generated code doesn't match `packages/api/openapi.yaml` | `moon run packages/api:generate`, then commit `services/backend/internal/api` and `services/frontend/src/gen`. **Never hand-edit either folder** |
+| `api-drift` | Generated output doesn't match `packages/api/openapi.yaml` or `infrastructure/env/services.auto.tfvars.json` | `moon run packages/api:generate`, then commit what it changed: `services/backend/internal/api`, `internal/**/*_gen.go`, `services/frontend/src/gen`, `infrastructure/env/firestore_indexes.auto.tfvars.json` and the README diagram. **Never hand-edit any of them** |
 | `pr-title` | The PR title isn't a Conventional Commit: `type(scope)?!?: description`, type one of `feat`, `fix`, `build`, `chore`, `ci`, `docs`, `perf`, `refactor`, `revert`, `style`, `test` (root `AGENTS.md`) | Edit the title. The check reruns on the edit, no push needed |
 | `api-breaking` → `packages/api:breaking` | `oasdiff` against `origin/main`'s spec found a wire break (a property or route removed, a type changed, ...) | Make the change additive (see `docs/decisions/0002-api-contract.md`). If the break is deliberate, ask the user: marking the PR breaking (`!` in the title or a `BREAKING CHANGE:` footer in the body) skips the check and bumps major. Local repro: `moon run packages/api:breaking` |
 | `changed` | `moon query affected` failed | A `moon.yml` is invalid. `MOON_BASE=origin/main moon query affected` reproduces it |

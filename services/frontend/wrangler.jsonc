@@ -8,5 +8,10 @@
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/*", "!/assets/*"]
-  }
+  },
+  // Counted per Cloudflare location; keys carry the hostname, so environments don't share a count.
+  "ratelimits": [
+    { "name": "IP_LIMITER", "namespace_id": "1001", "simple": { "limit": 120, "period": 60 } },
+    { "name": "CALLER_LIMITER", "namespace_id": "1002", "simple": { "limit": 40, "period": 60 } }
+  ]
 }

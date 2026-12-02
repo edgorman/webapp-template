@@ -64,7 +64,7 @@ describe('NavBar', () => {
     renderWithApp(<NavBar />, { context: { renderSignInButton } })
 
     await userEvent.click(screen.getByRole('button', { name: 'Account' }))
-    expect(screen.getByText('Sign in to write and manage your notes.')).toBeInTheDocument()
+    expect(screen.getByText('Sign in to write and manage what you publish.')).toBeInTheDocument()
     expect(renderSignInButton).toHaveBeenCalled()
   })
 

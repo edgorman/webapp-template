@@ -1,8 +1,9 @@
 /**
  * @vitest-environment node
  */
+import { generateKeyPairSync, createVerify } from 'node:crypto'
 // @ts-expect-error -- plain JS with no declarations
-import worker from '../worker/index.js'
+import worker, { signJwt } from '../worker/index.js'
 import { snippetFrom } from './lib/format'
 
 const SHELL = '<!doctype html><html><head><title>Example App</title></head><body><div id="root"></div></body></html>'
@@ -18,8 +19,13 @@ const publicNote = {
   updatedAt: '2026-08-02T00:00:00Z',
 }
 
-function env(config: object | null = { backendUrl: BACKEND, siteUrl: 'https://example.com', siteName: 'Example App' }) {
+type Input = string | URL | Request
+const urlOf = (input: Input) => new URL(input instanceof Request ? input.url : String(input))
+const signalOf = (input: Input, init?: RequestInit) => (input instanceof Request ? input.signal : init?.signal)
+
+function env(config: object | null = { backendUrl: BACKEND, siteUrl: 'https://example.com', siteName: 'Example App' }, extra: object = {}) {
   return {
+    ...extra,
     ASSETS: {
       fetch: vi.fn(async (input: Request | URL) => {
         const path = new URL(input instanceof Request ? input.url : input).pathname
@@ -32,8 +38,8 @@ function env(config: object | null = { backendUrl: BACKEND, siteUrl: 'https://ex
 
 function backend(pages: object[] = [{ notes: [publicNote], hasMore: false }]) {
   const calls: string[] = []
-  global.fetch = vi.fn(async (input: string | URL | Request) => {
-    const url = new URL(String(input))
+  global.fetch = vi.fn(async (input: Input) => {
+    const url = urlOf(input)
     calls.push(url.pathname + url.search)
     if (url.pathname === `/notes/${publicNote.id}`) return Response.json(publicNote)
     if (url.pathname === '/notes') return Response.json(pages[calls.filter((c) => c.startsWith('/notes?')).length - 1])
@@ -110,8 +116,11 @@ describe('_worker.js', () => {
     const deadline = new AbortController()
     const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(deadline.signal)
     global.fetch = vi.fn(
-      (_input: unknown, init?: RequestInit) =>
-        new Promise((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal?.reason))),
+      (input: Input, init?: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          const signal = signalOf(input, init)
+          signal?.addEventListener('abort', () => reject(signal.reason))
+        }),
     ) as typeof fetch
     const pending = get('https://example.com/note/note1')
     await new Promise((resolve) => setTimeout(resolve, 0))
@@ -203,8 +212,11 @@ describe('_worker.js', () => {
     const deadline = new AbortController()
     const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(deadline.signal)
     global.fetch = vi.fn(
-      (_input: unknown, init?: RequestInit) =>
-        new Promise((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal?.reason))),
+      (input: Input, init?: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          const signal = signalOf(input, init)
+          signal?.addEventListener('abort', () => reject(signal.reason))
+        }),
     ) as typeof fetch
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const pending = get('https://example.com/sitemap.xml')
@@ -223,5 +235,96 @@ describe('_worker.js', () => {
     const html = await (await get('https://example.com/note/note1')).text()
     expect(html).toContain(`<meta name="description" content="${snippetFrom(body)}" />`)
     expect(snippetFrom(body).length).toBeLessThanOrEqual(160)
+  })
+
+  describe('/api', () => {
+    function recorder(response: () => Response = () => Response.json({ ok: true })) {
+      const seen: Request[] = []
+      global.fetch = vi.fn(async (input: Input, init?: RequestInit) => {
+        const request = new Request(input, init)
+        seen.push(request)
+        if (request.url === 'https://oauth2.googleapis.com/token') return Response.json({ id_token: 'invoker-token' })
+        return response()
+      }) as typeof fetch
+      return seen
+    }
+
+    const limiter = (success = true) => ({ limit: vi.fn(async () => ({ success })) })
+
+    it('forwards the request to the backend without the prefix', async () => {
+      const seen = recorder()
+      const request = new Request('https://example.com/api/notes?limit=5', {
+        method: 'POST',
+        body: '{"title":"x"}',
+        headers: { Cookie: 'session=abc', 'X-Serverless-Authorization': 'Bearer forged' },
+      })
+      const response = await worker.fetch(request, env())
+
+      expect(await response.json()).toEqual({ ok: true })
+      expect(seen[0].url).toBe(`${BACKEND}/notes?limit=5`)
+      expect(seen[0].method).toBe('POST')
+      expect(await seen[0].text()).toBe('{"title":"x"}')
+      expect(seen[0].headers.get('Cookie')).toBe('session=abc')
+      expect(seen[0].headers.get('X-Serverless-Authorization')).toBeNull()
+    })
+
+    it('signs the request for Cloud Run when it holds an invoker key, and reuses the token', async () => {
+      const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
+      const key = JSON.stringify({
+        client_email: 'worker@example.iam.gserviceaccount.com',
+        private_key_id: 'k1',
+        private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }),
+      })
+      const seen = recorder()
+      const e = env({ backendUrl: 'https://signed.example.run.app' }, { GCP_INVOKER_KEY: key })
+      await worker.fetch(new Request('https://example.com/api/notes'), e)
+      await worker.fetch(new Request('https://example.com/api/notes'), e)
+
+      const exchanges = seen.filter((r) => r.url === 'https://oauth2.googleapis.com/token')
+      expect(exchanges).toHaveLength(1)
+      const form = new URLSearchParams(await exchanges[0].text())
+      expect(form.get('grant_type')).toBe('urn:ietf:params:oauth:grant-type:jwt-bearer')
+      const claims = JSON.parse(Buffer.from(form.get('assertion')!.split('.')[1], 'base64url').toString())
+      expect(claims).toMatchObject({ iss: 'worker@example.iam.gserviceaccount.com', target_audience: 'https://signed.example.run.app' })
+      const proxied = seen.filter((r) => r.url !== 'https://oauth2.googleapis.com/token')
+      expect(proxied.map((r) => r.headers.get('X-Serverless-Authorization'))).toEqual(['Bearer invoker-token', 'Bearer invoker-token'])
+    })
+
+    it('answers 429 once a caller or an address runs out', async () => {
+      recorder()
+      const byIp = await worker.fetch(new Request('https://example.com/api/notes'), env(undefined, { IP_LIMITER: limiter(false) }))
+      expect(byIp.status).toBe(429)
+      expect(byIp.headers.get('Retry-After')).toBe('60')
+
+      const caller = limiter(false)
+      const request = new Request('https://example.com/api/notes', { headers: { Cookie: 'a=b; session=abc', 'CF-Connecting-IP': '203.0.113.9' } })
+      const ip = limiter()
+      const byCaller = await worker.fetch(request, env(undefined, { IP_LIMITER: ip, CALLER_LIMITER: caller }))
+      expect(byCaller.status).toBe(429)
+      expect(ip.limit).toHaveBeenCalledWith({ key: 'example.com:203.0.113.9' })
+      const callerKey = caller.limit.mock.calls[0] as unknown as [{ key: string }]
+      expect(callerKey[0].key).toMatch(/^example\.com:[0-9a-f]{32}$/)
+      expect(callerKey[0].key).not.toContain('abc')
+    })
+
+    it('answers 503 without a backend and 502 when it is unreachable', async () => {
+      recorder()
+      expect((await worker.fetch(new Request('https://example.com/api/notes'), env(null))).status).toBe(503)
+
+      global.fetch = vi.fn(async () => { throw new TypeError('fetch failed') }) as typeof fetch
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      expect((await worker.fetch(new Request('https://example.com/api/notes'), env())).status).toBe(502)
+    })
+  })
+
+  it('signs a JWT that the public key verifies', async () => {
+    const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
+    const jwt: string = await signJwt(
+      { client_email: 'a@b', private_key_id: 'k', private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }) },
+      { sub: 'a@b' },
+    )
+    const [header, payload, signature] = jwt.split('.')
+    expect(JSON.parse(Buffer.from(header, 'base64url').toString())).toEqual({ alg: 'RS256', typ: 'JWT', kid: 'k' })
+    expect(createVerify('RSA-SHA256').update(`${header}.${payload}`).verify(publicKey, signature, 'base64url')).toBe(true)
   })
 })

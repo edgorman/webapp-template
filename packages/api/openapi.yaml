@@ -14,9 +14,35 @@ paths:
       responses:
         '200': { $ref: '#/components/responses/Health' }
 
+  /session:
+    post:
+      operationId: createSession
+      summary: Exchange the provider's ID token for a session cookie.
+      description: |
+        The cookie is `HttpOnly`, `SameSite=Strict` and lives as long as the token, so page scripts never
+        hold the credential (docs/decisions/0003-backend.md).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SessionRequest' }
+      responses:
+        '200':
+          description: The session cookie is set.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteSession
+      summary: Clear the session cookie.
+      responses:
+        '204': { description: The cookie is cleared. }
+
   /notes:
     get:
       operationId: listNotes
+      x-access: public
       summary: One page of the notes the caller may read, newest first.
       description: |
         Anonymous callers see public notes; a signed-in caller also sees their own. A caller
@@ -25,6 +51,7 @@ paths:
       security:
         - bearerAuth: []
           authProvider: []
+        - cookieAuth: []
         - {}
       parameters:
         - name: limit
@@ -48,10 +75,12 @@ paths:
         default: { $ref: '#/components/responses/Error' }
     post:
       operationId: createNote
+      x-access: owner
       summary: Make a new note owned by the caller.
       security:
         - bearerAuth: []
           authProvider: []
+        - cookieAuth: []
       requestBody: { $ref: '#/components/requestBodies/NoteRequest' }
       responses:
         '201':
@@ -69,11 +98,13 @@ paths:
         schema: { type: string }
     get:
       operationId: getNote
+      x-access: public
       summary: A single note, provided the caller may read it.
       description: A note the caller may not read is a 404, never a 403, so a refusal does not confirm it exists.
       security:
         - bearerAuth: []
           authProvider: []
+        - cookieAuth: []
         - {}
       responses:
         '200':
@@ -84,10 +115,12 @@ paths:
         default: { $ref: '#/components/responses/Error' }
     put:
       operationId: updateNote
+      x-access: owner
       summary: Replace a note's client-settable fields. Only the owner may.
       security:
         - bearerAuth: []
           authProvider: []
+        - cookieAuth: []
       requestBody: { $ref: '#/components/requestBodies/NoteRequest' }
       responses:
         '200':
@@ -98,10 +131,12 @@ paths:
         default: { $ref: '#/components/responses/Error' }
     delete:
       operationId: deleteNote
+      x-access: owner
       summary: Remove a note. Only the owner may.
       security:
         - bearerAuth: []
           authProvider: []
+        - cookieAuth: []
       responses:
         '204': { description: The note is gone. }
         default: { $ref: '#/components/responses/Error' }
@@ -116,6 +151,7 @@ paths:
       security:
         - bearerAuth: []
           authProvider: []
+        - cookieAuth: []
       responses:
         '200':
           description: The caller's profile.
@@ -132,6 +168,7 @@ paths:
       security:
         - bearerAuth: []
           authProvider: []
+        - cookieAuth: []
       requestBody:
         required: true
         content:
@@ -155,6 +192,7 @@ paths:
       security:
         - bearerAuth: []
           authProvider: []
+        - cookieAuth: []
       responses:
         '204': { description: The account is gone. }
         default: { $ref: '#/components/responses/Error' }
@@ -168,6 +206,7 @@ paths:
       security:
         - bearerAuth: []
           authProvider: []
+        - cookieAuth: []
         - {}
       parameters:
         - name: username
@@ -193,6 +232,11 @@ components:
       in: header
       name: Authorization-Provider
       description: Which provider issued the token. Only `google` is implemented.
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: session
+      description: The cookie `POST /session` sets, holding the same ID token.
 
   requestBodies:
     NoteRequest:
@@ -221,6 +265,13 @@ components:
 
     Note:
       type: object
+      x-resource:
+        collection: notes
+        request: NoteRequest
+        page: NotePage
+        title: title
+        summary: body
+        visibility: visibility
       description: |
         A note as a client sees it. It is the wire shape, not the stored entity: `authorUsername` is
         resolved on read and the owner's uid, which is never public, has no field here.
@@ -255,8 +306,8 @@ components:
         decided by the server, so none of them are here.
       required: [title, body, visibility]
       properties:
-        title: { type: string }
-        body: { type: string }
+        title: { type: string, maxLength: 200, x-trim: true }
+        body: { type: string, maxLength: 100000, x-multiline: true }
         visibility: { $ref: '#/components/schemas/Visibility' }
 
     User:
@@ -297,6 +348,21 @@ components:
         bio:
           type: string
           description: Omitted keeps the bio the profile holds; an empty string clears it.
+
+    SessionRequest:
+      type: object
+      required: [idToken]
+      properties:
+        idToken: { type: string, description: The ID token the provider issued. }
+
+    Session:
+      type: object
+      required: [expiresAt]
+      properties:
+        expiresAt:
+          type: string
+          format: date-time
+          description: When the cookie, and the token in it, expire.
 
     ErrorResponse:
       type: object

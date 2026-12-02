@@ -62,7 +62,7 @@ runs:
 
     - id: deploy
       if: steps.reuse.outputs.reused != 'true'
-      uses: ./.github/actions/backend-cloudrun-deploy
+      uses: ./.template/.github/actions/backend-cloudrun-deploy
       with:
         gcp_project_id: ${{ inputs.gcp_project_id }}
         gcp_region: ${{ inputs.gcp_region }}

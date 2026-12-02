@@ -1,0 +1,55 @@
+# Getting started
+
+From **Use this template** to a deployed staging site in about fifteen minutes, most of it spent creating three credentials.
+
+## 1. Run it locally (2 minutes)
+
+You need [proto](https://moonrepo.dev/proto) and the [gcloud CLI](https://cloud.google.com/sdk/docs/install) with Java 21 or later, for the Firestore emulator.
+
+```sh
+proto install       # the pinned Go, Node, Terraform and moon
+moon run :dev       # Firestore emulator, backend on :8080, frontend on :5173
+```
+
+Open <http://localhost:5173>. Without `VITE_GOOGLE_CLIENT_ID`, the account panel offers **Sign in as a developer**, which the local backend accepts. Your data lives in the emulator and is gone when you stop it.
+
+## 2. Deploy it (about 13 minutes)
+
+You need `gh`, `gcloud`, `terraform`, `jq` and `make`, signed in with `gh auth login`, `gcloud auth login` and `gcloud auth application-default login`. You also need a Cloudflare account, and a GCP billing account if the project doesn't exist yet.
+
+From your new repository's root:
+
+```sh
+./infrastructure/bootstrap.sh
+```
+
+The script asks for the project, region, names and an optional domain. If the project doesn't exist, it creates it and links billing. It then prints a link for each of the three credentials it needs:
+
+| Credential | Where | Kept in |
+| --- | --- | --- |
+| Google OAuth client id | Google Cloud console, **Auth clients** | `infrastructure/config/root/terraform.tfvars` (not a secret) |
+| GitHub fine-grained token | GitHub, **Personal access tokens** | Secret Manager |
+| Cloudflare API token | Cloudflare, **API tokens** | Secret Manager |
+
+The script then:
+
+1. Writes `infrastructure/config/*`, `.github/settings.yml` and `CODEOWNERS`.
+2. Points every workflow at the template's reusable workflows, pinned to a commit, and deletes the copied actions ([5](decisions/0005-ci.md)).
+3. Applies `infrastructure/root` with local state, then moves the state into the bucket it created ([7](decisions/0007-infrastructure.md)).
+
+Commit and push the result. The push applies staging's infrastructure, deploys both services and runs the smoke test. Install the [Settings app](https://github.com/apps/settings) so `.github/settings.yml` protects `main`.
+
+## 3. Ship to production
+
+Merging to `main` keeps staging current and keeps a release PR open. Merging that PR tags a release and promotes the same images and bundle to production ([6](decisions/0006-releases-and-deploys.md)).
+
+## 4. Make it yours
+
+- **Add a resource.** Describe it in `packages/api/openapi.yaml`, following `Note`:
+  - an `x-resource` block on its response schema;
+  - the five operations, each with `x-access`.
+
+  Then run `moon run packages/api:generate`. That writes the entity, Firestore adapter, handlers, pages, routes, Worker previews, Firestore indexes and the README diagram ([2](decisions/0002-api-contract.md)).
+- **Remove notes.** Delete `Note`, `NoteRequest`, `NotePage`, `Visibility` and the `/notes` paths from the spec, and regenerate.
+- **Add a Cloud Run service.** Add a line to `infrastructure/env/services.auto.tfvars.json` and a binary under `services/backend/cmd/`.
+- **Take template updates.** Renovate opens a PR that moves the workflows' pinned commit forward. Its diff is the template's changes to CI.

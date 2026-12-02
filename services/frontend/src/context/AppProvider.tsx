@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useGoogleAuth } from '../hooks/useGoogleAuth'
-import { ApiError, createApi, errorMessage, type CurrentUser } from '../lib/api'
+import { API_BASE, ApiError, createApi, errorMessage, type CurrentUser } from '../lib/api'
 import type { RuntimeConfig } from '../lib/config'
 import { useTheme } from '../lib/theme'
 import { AppContext, type AppContextValue } from './AppContext'
@@ -12,20 +12,17 @@ export function AppProvider({
   children: ReactNode
   config: RuntimeConfig
 }) {
-  const { backendUrl } = config
-  const { user, authHeaders, error, ready, renderButton, signOut, expire } = useGoogleAuth()
+  // The cookie, not the client, carries the session, so one client serves before and after sign-in.
+  const [sessions] = useState(() => createApi(API_BASE))
+  const { user, error, ready, renderButton, signOut, expire } = useGoogleAuth(sessions)
+  const api = useMemo(() => createApi(API_BASE, expire), [expire])
   const { theme, toggleTheme } = useTheme()
 
-  const api = useMemo(
-    () => (backendUrl ? createApi(backendUrl, authHeaders, expire) : null),
-    [backendUrl, authHeaders, expire],
-  )
-
   const [loaded, setLoaded] = useState<{ uid: string; profile: CurrentUser | null; error: string | null } | null>(null)
-  const current = api && user && loaded?.uid === user.id ? loaded : null
+  const current = user && loaded?.uid === user.id ? loaded : null
 
   useEffect(() => {
-    if (!api || !user) return
+    if (!user) return
 
     let cancelled = false
     api

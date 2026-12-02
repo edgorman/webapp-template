@@ -41,15 +41,22 @@ describe('decodeCredential', () => {
   })
 })
 
-const STORAGE_KEY = 'app:google-credential'
+const STORAGE_KEY = 'app:session'
+const ada = { id: '1', email: 'ada@example.com', name: 'Ed' }
 
 function credentialExpiringIn(seconds: number): string {
-  return credential({
-    sub: '1',
-    email: 'ada@example.com',
-    name: 'Ed',
-    exp: Math.floor(Date.now() / 1000) + seconds,
-  })
+  return credential({ sub: '1', email: 'ada@example.com', name: 'Ed', exp: Math.floor(Date.now() / 1000) + seconds })
+}
+
+function storeSession(secondsLeft: number) {
+  sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ user: ada, expiresAt: new Date(Date.now() + secondsLeft * 1000).toISOString() }))
+}
+
+function fakeSessions(expiresInSeconds = 3600) {
+  return {
+    createSession: vi.fn().mockResolvedValue({ expiresAt: new Date(Date.now() + expiresInSeconds * 1000).toISOString() }),
+    deleteSession: vi.fn().mockResolvedValue(undefined),
+  }
 }
 
 function stubGoogle() {
@@ -63,7 +70,15 @@ function stubGoogle() {
   return id
 }
 
+function googleCallback(id: ReturnType<typeof stubGoogle>) {
+  return (id.initialize.mock.calls[0][0] as { callback: (response: { credential: string }) => void }).callback
+}
+
 describe('useGoogleAuth', () => {
+  beforeEach(() => {
+    process.env.VITE_GOOGLE_CLIENT_ID = 'test-client-id'
+  })
+
   afterEach(() => {
     delete process.env.VITE_GOOGLE_CLIENT_ID
     sessionStorage.clear()
@@ -71,19 +86,17 @@ describe('useGoogleAuth', () => {
   })
 
   it('initialises with auto_select and prompts when there is nothing to restore', () => {
-    process.env.VITE_GOOGLE_CLIENT_ID = 'test-client-id'
     const id = stubGoogle()
 
-    renderHook(() => useGoogleAuth())
+    renderHook(() => useGoogleAuth(fakeSessions()))
 
     expect(id.initialize).toHaveBeenCalledWith(expect.objectContaining({ auto_select: true }))
     expect(id.prompt).toHaveBeenCalled()
   })
 
   it('renders the button at its container width, within Google\'s 200-400px range', () => {
-    process.env.VITE_GOOGLE_CLIENT_ID = 'test-client-id'
     const id = stubGoogle()
-    const { result } = renderHook(() => useGoogleAuth())
+    const { result } = renderHook(() => useGoogleAuth(fakeSessions()))
 
     const widthFor = (clientWidth: number) => {
       const element = document.createElement('div')
@@ -97,93 +110,103 @@ describe('useGoogleAuth', () => {
     expect(widthFor(900)).toBe(400)
   })
 
-  it('restores an unexpired cached credential on mount', () => {
-    process.env.VITE_GOOGLE_CLIENT_ID = 'test-client-id'
-    sessionStorage.setItem(STORAGE_KEY, credentialExpiringIn(3600))
+  it('restores an unexpired session on mount without prompting', () => {
+    storeSession(3600)
     const id = stubGoogle()
 
-    const { result } = renderHook(() => useGoogleAuth())
+    const { result } = renderHook(() => useGoogleAuth(fakeSessions()))
 
-    expect(result.current.user).toEqual({ id: '1', email: 'ada@example.com', name: 'Ed' })
-    expect(result.current.authHeaders.Authorization).toMatch(/^Bearer /)
+    expect(result.current.user).toEqual(ada)
     expect(id.prompt).not.toHaveBeenCalled()
   })
 
-  it('discards an expired cached credential and prompts instead', () => {
-    process.env.VITE_GOOGLE_CLIENT_ID = 'test-client-id'
-    sessionStorage.setItem(STORAGE_KEY, credentialExpiringIn(-60))
+  it('discards an expired session and prompts instead', () => {
+    storeSession(-60)
     const id = stubGoogle()
 
-    const { result } = renderHook(() => useGoogleAuth())
+    const { result } = renderHook(() => useGoogleAuth(fakeSessions()))
 
     expect(result.current.user).toBeNull()
     expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull()
     expect(id.prompt).toHaveBeenCalled()
   })
 
-  it('discards a cached credential with no expiry', () => {
-    process.env.VITE_GOOGLE_CLIENT_ID = 'test-client-id'
-    sessionStorage.setItem(STORAGE_KEY, credential({ sub: '1', email: 'ada@example.com' }))
+  it('survives corrupt storage', () => {
+    sessionStorage.setItem(STORAGE_KEY, 'not json')
     stubGoogle()
 
-    const { result } = renderHook(() => useGoogleAuth())
-
-    expect(result.current.user).toBeNull()
-  })
-
-  it('survives a corrupt cached credential', () => {
-    process.env.VITE_GOOGLE_CLIENT_ID = 'test-client-id'
-    sessionStorage.setItem(STORAGE_KEY, 'not-a-jwt')
-    stubGoogle()
-
-    const { result } = renderHook(() => useGoogleAuth())
+    const { result } = renderHook(() => useGoogleAuth(fakeSessions()))
 
     expect(result.current.user).toBeNull()
     expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull()
   })
 
-  it('caches the credential Google hands back so the next load can restore it', () => {
-    process.env.VITE_GOOGLE_CLIENT_ID = 'test-client-id'
+  it('hands the credential to the backend for a cookie and never stores the token', async () => {
     const id = stubGoogle()
+    const sessions = fakeSessions()
     const issued = credentialExpiringIn(3600)
 
-    const { result } = renderHook(() => useGoogleAuth())
-    const config = id.initialize.mock.calls[0][0] as {
-      callback: (response: { credential: string }) => void
-    }
-    act(() => config.callback({ credential: issued }))
+    const { result } = renderHook(() => useGoogleAuth(sessions))
+    await act(async () => googleCallback(id)({ credential: issued }))
 
-    expect(sessionStorage.getItem(STORAGE_KEY)).toBe(issued)
+    expect(sessions.createSession).toHaveBeenCalledWith({ idToken: issued })
     expect(result.current.user?.email).toBe('ada@example.com')
+    expect(sessionStorage.getItem(STORAGE_KEY)).not.toContain(issued)
   })
 
-  it('clears the cache and disables auto-select on sign out', () => {
-    process.env.VITE_GOOGLE_CLIENT_ID = 'test-client-id'
-    sessionStorage.setItem(STORAGE_KEY, credentialExpiringIn(3600))
-    const id = stubGoogle()
+  it('offers a developer sign-in in dev mode when no client id is set', async () => {
+    delete process.env.VITE_GOOGLE_CLIENT_ID
+    const sessions = fakeSessions()
+    const { result } = renderHook(() => useGoogleAuth(sessions))
+    expect(result.current.error).toBeNull()
+    expect(result.current.ready).toBe(true)
 
-    const { result } = renderHook(() => useGoogleAuth())
+    const element = document.createElement('div')
+    result.current.renderButton(element)
+    await act(async () => element.querySelector('button')!.click())
+
+    expect(sessions.createSession).toHaveBeenCalledWith({ idToken: 'dev' })
+    expect(result.current.user?.name).toBe('Developer')
+  })
+
+  it('stays signed out and says so when the backend refuses the credential', async () => {
+    const id = stubGoogle()
+    const sessions = fakeSessions()
+    sessions.createSession.mockRejectedValue(new Error('invalid token'))
+
+    const { result } = renderHook(() => useGoogleAuth(sessions))
+    await act(async () => googleCallback(id)({ credential: credentialExpiringIn(3600) }))
+
+    expect(result.current.user).toBeNull()
+    expect(result.current.error).toBe('Failed to start your session')
+  })
+
+  it('ends the session, clears storage and disables auto-select on sign out', () => {
+    storeSession(3600)
+    const id = stubGoogle()
+    const sessions = fakeSessions()
+
+    const { result } = renderHook(() => useGoogleAuth(sessions))
     act(() => result.current.signOut())
 
+    expect(sessions.deleteSession).toHaveBeenCalled()
     expect(id.disableAutoSelect).toHaveBeenCalled()
     expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull()
     expect(result.current.user).toBeNull()
   })
 
-  it('signs out and asks for a fresh credential when the restored one expires', () => {
+  it('signs out and asks for a fresh credential when the session expires', () => {
     vi.useFakeTimers()
     try {
-      process.env.VITE_GOOGLE_CLIENT_ID = 'test-client-id'
-      sessionStorage.setItem(STORAGE_KEY, credentialExpiringIn(3600))
+      storeSession(3600)
       const id = stubGoogle()
 
-      const { result } = renderHook(() => useGoogleAuth())
+      const { result } = renderHook(() => useGoogleAuth(fakeSessions()))
       expect(result.current.user).not.toBeNull()
 
       act(() => vi.advanceTimersByTime(3600 * 1000))
 
       expect(result.current.user).toBeNull()
-      expect(result.current.authHeaders).toEqual({})
       expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull()
       expect(id.disableAutoSelect).not.toHaveBeenCalled()
       expect(id.prompt).toHaveBeenCalled()
@@ -191,5 +214,22 @@ describe('useGoogleAuth', () => {
       vi.useRealTimers()
     }
   })
-})
 
+  it('reports whether expire ended a session, so a signed-out 401 is left alone', () => {
+    storeSession(3600)
+    stubGoogle()
+    const { result } = renderHook(() => useGoogleAuth(fakeSessions()))
+
+    let first = false
+    let second = true
+    act(() => {
+      first = result.current.expire()
+    })
+    act(() => {
+      second = result.current.expire()
+    })
+
+    expect(first).toBe(true)
+    expect(second).toBe(false)
+  })
+})

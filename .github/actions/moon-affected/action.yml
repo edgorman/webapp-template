@@ -21,7 +21,7 @@ outputs:
 runs:
   using: "composite"
   steps:
-    - uses: ./.github/actions/setup-moon
+    - uses: ./.template/.github/actions/setup-moon
     - id: query
       shell: bash
       env:

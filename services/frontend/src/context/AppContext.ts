@@ -6,7 +6,7 @@ import type { Theme } from '../lib/theme'
 
 export interface AppContextValue {
   user: GoogleUser | null
-  api: Api | null
+  api: Api
   authError: string | null
   authReady: boolean
   renderSignInButton: (element: HTMLElement) => void

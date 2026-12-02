@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react'
 import { ApiError, type Api, type CurrentUser } from '../lib/api'
 import { note, renderWithApp } from '../testUtils'
-import { Note } from './Note'
+import { NoteView } from '../gen/pages/NoteView'
 
 const profile: CurrentUser = {
   id: 'uid-1',
@@ -13,10 +13,10 @@ const profile: CurrentUser = {
 
 function renderNote(getNote: Api['getNote'], context = {}) {
   const api = { getNote } as unknown as Api
-  return renderWithApp(<Note />, { context: { api, ...context }, route: '/note/note1', path: '/note/:id' })
+  return renderWithApp(<NoteView />, { context: { api, ...context }, route: '/note/note1', path: '/note/:id' })
 }
 
-describe('Note', () => {
+describe('NoteView', () => {
   it('renders the note as plain text with its author', async () => {
     renderNote(vi.fn().mockResolvedValue(note({ title: 'Hello', body: '<b>not html</b>' })))
 

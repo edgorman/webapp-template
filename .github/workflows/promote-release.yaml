@@ -18,139 +18,18 @@ on:
         type: string
         required: true
 
-permissions:
-  contents: read
-
 concurrency:
   group: promote-release-main
   cancel-in-progress: false
 
+permissions: {}
+
 jobs:
-  target:
-    if: vars.WORKLOAD_IDENTITY_PROVIDER != ''
-    runs-on: ubuntu-latest
-    outputs:
-      tag: ${{ steps.target.outputs.tag }}
-      sha: ${{ steps.target.outputs.sha }}
-      services: ${{ steps.target.outputs.services }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 0
-      - id: target
-        shell: bash
-        env:
-          TAG: ${{ inputs.tag }}
-          SHA: ${{ inputs.sha }}
-        run: |
-          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::'$TAG' is not a release tag (vMAJOR.MINOR.PATCH)."; exit 1; }
-          sha="${SHA:-$(git rev-list -n 1 "refs/tags/$TAG")}"
-          test -n "$sha" || { echo "::error::No commit for tag $TAG."; exit 1; }
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
-          services=$(git show "$sha:infrastructure/env/services.auto.tfvars.json" | jq -c '.services | keys')
-          echo "services=$services" >> "$GITHUB_OUTPUT"
-
-  infrastructure-prod:
-    needs: target
-    runs-on: ubuntu-latest
+  promote-release:
     permissions:
       contents: read
       id-token: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          ref: ${{ needs.target.outputs.sha }}
-      - name: Authenticate to Google Cloud
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
-        with:
-          workload_identity_provider: ${{ vars.WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}
-      - uses: ./.github/actions/terraform-apply
-        with:
-          terraform_directory: 'infrastructure/env'
-          config_directory: 'infrastructure/config/prod'
-        env:
-          TF_VAR_google_client_id: ${{ vars.GOOGLE_CLIENT_ID }}
-          TF_VAR_ci_service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}
-          TF_VAR_backend_cors_origin: ${{ vars.PRODUCTION_URL }}
-
-  services:
-    name: services-${{ matrix.service }}
-    needs: [target, infrastructure-prod]
-    strategy:
-      fail-fast: false
-      matrix:
-        service: ${{ fromJSON(needs.target.outputs.services) }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
-    env:
-      IMAGE: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/backend/${{ matrix.service }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          ref: ${{ needs.target.outputs.sha }}
-      - name: Authenticate to Google Cloud
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
-        with:
-          workload_identity_provider: ${{ vars.WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}
-      - name: Tag the image with its release
-        env:
-          RELEASE: ${{ needs.target.outputs.tag }}
-          SHA: ${{ needs.target.outputs.sha }}
-        run: gcloud artifacts docker tags add "$IMAGE:$SHA" "$IMAGE:release-$RELEASE" --quiet
-      - uses: ./.github/actions/backend-cloudrun-deploy
-        with:
-          gcp_project_id: '${{ vars.GCP_PROJECT_ID }}'
-          gcp_region: '${{ vars.GCP_REGION }}'
-          service_name: '${{ matrix.service }}-prod'
-          image: '${{ env.IMAGE }}:${{ needs.target.outputs.sha }}'
-
-  services-frontend:
-    needs: [target, infrastructure-prod, services]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          ref: ${{ needs.target.outputs.sha }}
-      - name: Authenticate to Google Cloud
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
-        with:
-          workload_identity_provider: ${{ vars.WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}
-      - id: secrets
-        uses: google-github-actions/get-secretmanager-secrets@bc9c54b29fdffb8a47776820a7d26e77b379d262 # v3.0.0
-        with:
-          secrets: |-
-            cloudflare_api_token: projects/${{ vars.GCP_PROJECT_ID }}/secrets/cloudflare_api_token/versions/latest
-      - id: backend
-        name: Get Backend URL
-        shell: bash
-        run: |
-          URL=$(gcloud run services describe backend-prod \
-            --region=${{ vars.GCP_REGION }} \
-            --project=${{ vars.GCP_PROJECT_ID }} \
-            --format='value(status.url)')
-          test -n "$URL" || { echo '::error::backend-prod URL not found'; exit 1; }
-          echo "backend_url=$URL" >> "$GITHUB_OUTPUT"
-      - uses: ./.github/actions/frontend-fetch
-        with:
-          gcp_project_id: '${{ vars.GCP_PROJECT_ID }}'
-          sha: ${{ needs.target.outputs.sha }}
-      - uses: ./.github/actions/frontend-deploy
-        with:
-          cloudflare_api_token: ${{ steps.secrets.outputs.cloudflare_api_token }}
-          cloudflare_project_name: '${{ vars.APP_NAME }}-prod'
-          cloudflare_account_id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          backend_url: ${{ steps.backend.outputs.backend_url }}
-          version: ${{ needs.target.outputs.tag }}
-          commit: ${{ needs.target.outputs.sha }}
-          environment: 'production'
-          site_url: ${{ vars.PRODUCTION_URL }}
-          site_name: ${{ vars.SITE_NAME }}
+    uses: ./.github/workflows/reusable-promote-release.yaml
+    with:
+      tag: ${{ inputs.tag }}
+      sha: ${{ inputs.sha }}

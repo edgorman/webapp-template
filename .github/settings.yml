@@ -49,9 +49,9 @@ branches:
       required_status_checks:
         strict: true
         contexts:
-          - required
-          - pr-title
-          - api-breaking
+          - pull-request / required
+          - conventions / pr-title
+          - conventions / api-breaking
 
       enforce_admins: false
       required_linear_history: true

@@ -17,7 +17,6 @@ afterEach(() => {
 describe('resolveConfig', () => {
   it('uses every field from config.json when present', async () => {
     const config = {
-      backendUrl: 'https://config.example.com',
       version: 'v1.2.3',
       environment: 'staging',
       siteUrl: 'https://staging.example.com',
@@ -29,41 +28,35 @@ describe('resolveConfig', () => {
     await expect(resolveConfig()).resolves.toEqual(config)
   })
 
-  it('falls back to VITE_BACKEND_URL and the page origin, with no version or environment, when config.json is missing (404)', async () => {
+  it('falls back to the page origin and the default name, with no version or environment, when config.json is missing (404)', async () => {
     mockFetch(() => Promise.resolve({ ok: false, status: 404 }))
 
-    await expect(resolveConfig()).resolves.toEqual({ backendUrl: 'http://api.test', ...site })
+    await expect(resolveConfig()).resolves.toEqual(site)
   })
 
-  it('falls back to VITE_BACKEND_URL when config.json is not valid JSON', async () => {
+  it('falls back when config.json is not valid JSON', async () => {
     mockFetch(() => Promise.resolve({ ok: true, json: () => Promise.reject(new Error('bad json')) }))
 
-    await expect(resolveConfig()).resolves.toEqual({ backendUrl: 'http://api.test', ...site })
+    await expect(resolveConfig()).resolves.toEqual(site)
   })
 
-  it('falls back to VITE_BACKEND_URL when config.json is empty', async () => {
+  it('falls back when config.json is empty', async () => {
     mockFetch(() => Promise.resolve({ ok: true, json: () => Promise.resolve({}) }))
 
-    await expect(resolveConfig()).resolves.toEqual({ backendUrl: 'http://api.test', ...site })
+    await expect(resolveConfig()).resolves.toEqual(site)
   })
 
-  it('falls back to VITE_BACKEND_URL when backendUrl is not a non-empty string', async () => {
-    mockFetch(() => Promise.resolve({ ok: true, json: () => Promise.resolve({ backendUrl: '' }) }))
-
-    await expect(resolveConfig()).resolves.toEqual({ backendUrl: 'http://api.test', ...site })
-  })
-
-  it('falls back to VITE_BACKEND_URL when the fetch itself fails', async () => {
+  it('falls back when the fetch itself fails', async () => {
     mockFetch(() => Promise.reject(new Error('network error')))
 
-    await expect(resolveConfig()).resolves.toEqual({ backendUrl: 'http://api.test', ...site })
+    await expect(resolveConfig()).resolves.toEqual(site)
   })
 
   it('leaves version and environment undefined when they are not non-empty strings', async () => {
     mockFetch(() =>
-      Promise.resolve({ ok: true, json: () => Promise.resolve({ backendUrl: 'https://x.test', version: '', environment: 42 }) }),
+      Promise.resolve({ ok: true, json: () => Promise.resolve({ version: '', environment: 42 }) }),
     )
 
-    await expect(resolveConfig()).resolves.toEqual({ backendUrl: 'https://x.test', ...site })
+    await expect(resolveConfig()).resolves.toEqual(site)
   })
 })

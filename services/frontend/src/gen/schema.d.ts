@@ -24,6 +24,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Exchange the provider's ID token for a session cookie.
+         * @description The cookie is `HttpOnly`, `SameSite=Strict` and lives as long as the token, so page scripts never
+         *     hold the credential (docs/decisions/0003-backend.md).
+         */
+        post: operations["createSession"];
+        /** Clear the session cookie. */
+        delete: operations["deleteSession"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/notes": {
         parameters: {
             query?: never;
@@ -193,6 +215,17 @@ export interface components {
             /** @description Omitted keeps the bio the profile holds; an empty string clears it. */
             bio?: string;
         };
+        SessionRequest: {
+            /** @description The ID token the provider issued. */
+            idToken: string;
+        };
+        Session: {
+            /**
+             * Format: date-time
+             * @description When the cookie, and the token in it, expire.
+             */
+            expiresAt: string;
+        };
         /** @description The body of every non-2xx response. */
         ErrorResponse: {
             error: string;
@@ -249,6 +282,49 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["Health"];
+        };
+    };
+    createSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionRequest"];
+            };
+        };
+        responses: {
+            /** @description The session cookie is set. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cookie is cleared. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     listNotes: {
