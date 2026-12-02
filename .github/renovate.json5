@@ -13,6 +13,19 @@
   prHourlyLimit: 0,
   customManagers: [
     {
+      // A project made from the template calls its reusable workflows pinned to a commit on main
+      // (docs/decisions/0005-ci.md).
+      customType: 'regex',
+      managerFilePatterns: [
+        '/^\\.github/workflows/[^/]+\\.ya?ml$/',
+      ],
+      matchStrings: [
+        'uses: (?<depName>[\\w.-]+/[\\w.-]+)/\\.github/workflows/reusable-[^@\\s]+@(?<currentDigest>[0-9a-f]{40}) # (?<currentValue>main)',
+      ],
+      datasourceTemplate: 'git-refs',
+      packageNameTemplate: 'https://github.com/{{{depName}}}',
+    },
+    {
       customType: 'regex',
       managerFilePatterns: [
         '/^\\.prototools$/',
@@ -25,6 +38,26 @@
     },
   ],
   packageRules: [
+    {
+      matchManagers: [
+        'custom.regex',
+      ],
+      matchDatasources: [
+        'git-refs',
+      ],
+      groupName: 'template',
+      labels: [
+        'ci',
+      ],
+    },
+    {
+      matchManagers: [
+        'github-actions',
+      ],
+      // The template's workflows pinned to main belong to the manager above.
+      matchCurrentValue: 'main',
+      enabled: false,
+    },
     {
       matchManagers: [
         'github-actions',

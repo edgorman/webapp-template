@@ -226,7 +226,7 @@ func (f fakeVerifier) Verify(_ context.Context, _ string) (entity.Caller, error)
 	if f.err != nil {
 		return entity.Caller{}, f.err
 	}
-	return entity.Caller{UID: f.uid}, nil
+	return entity.Caller{UID: f.uid, ExpiresAt: time.Now().Add(time.Hour)}, nil
 }
 
 func newTestService(notes repository.NoteRepository, users repository.UserRepository) *Service {
@@ -242,7 +242,7 @@ func newTestService(notes repository.NoteRepository, users repository.UserReposi
 			Commit:      "abc123",
 			Logger:      slog.New(slog.DiscardHandler),
 		},
-		notes, users, fakeVerifier{uid: "caller"},
+		repository.Repositories{Notes: notes}, users, fakeVerifier{uid: "caller"},
 	)
 }
 

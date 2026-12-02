@@ -4,6 +4,11 @@ workspace:
     include: []
 
 tasks:
+  dev:
+    description: 'The Firestore emulator for `moon run :dev`, which also starts the backend and frontend'
+    command: 'gcloud --quiet emulators firestore start --host-port=127.0.0.1:8081'
+    preset: 'server'
+
   wire-types:
     script: |
       if grep -n '^export interface' services/frontend/src/lib/api.ts; then
@@ -57,7 +62,7 @@ tasks:
           echo "::error file=$file::links ${link}, which does not exist in docs/decisions/."
           missing=1
         fi
-      done < <(grep -rEo --include='*.md' --exclude-dir=node_modules --exclude-dir=.git 'decisions/[0-9]{4}-[a-z0-9-]+\.md' . | sed 's|^\./||')
+      done < <(grep -rEo --include='*.md' --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=.template 'decisions/[0-9]{4}-[a-z0-9-]+\.md' . | sed 's|^\./||')
       exit "$missing"
     inputs:
       - '/**/*.md'

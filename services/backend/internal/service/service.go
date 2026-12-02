@@ -11,20 +11,17 @@ import (
 )
 
 type Config struct {
-	Environment   string
-	Commit        string
-	AllowedOrigin string
-	Logger        *slog.Logger
+	Environment string
+	Commit      string
+	Logger      *slog.Logger
 }
 
 type Service struct {
-	cfg           Config
-	notes         repository.NoteRepository
-	users         repository.UserRepository
-	verifier      repository.TokenVerifier
-	ipLimiter     *rateLimiter
-	callerLimiter *rateLimiter
-	authModes     map[string]authMode
+	cfg       Config
+	resources repository.Repositories
+	users     repository.UserRepository
+	verifier  repository.TokenVerifier
+	authModes map[string]authMode
 }
 
 type authMode int
@@ -64,7 +61,7 @@ func authModeOf(security *openapi3.SecurityRequirements) authMode {
 
 func New(
 	cfg Config,
-	notes repository.NoteRepository,
+	resources repository.Repositories,
 	users repository.UserRepository,
 	verifier repository.TokenVerifier,
 ) *Service {
@@ -74,13 +71,11 @@ func New(
 	}
 
 	return &Service{
-		authModes:     modes,
-		cfg:           cfg,
-		notes:         notes,
-		users:         users,
-		verifier:      verifier,
-		ipLimiter:     newRateLimiter(requestsPerIP),
-		callerLimiter: newRateLimiter(requestsPerCaller),
+		authModes: modes,
+		cfg:       cfg,
+		resources: resources,
+		users:     users,
+		verifier:  verifier,
 	}
 }
 
@@ -95,8 +90,9 @@ func (s *Service) Handler() http.Handler {
 	mux := http.NewServeMux()
 	api.HandlerWithOptions(s, api.StdHTTPServerOptions{BaseRouter: mux, ErrorHandlerFunc: badRequest})
 
-	// CORS is outermost because ServeMux answers an OPTIONS preflight with 405.
-	return withCORS(s.cfg.AllowedOrigin, rateLimited(s.ipLimiter, clientIP, s.authenticate(mux)))
+	// Requests arrive only through the frontend's Worker, on the site's own origin, which also
+	// rate-limits them (docs/decisions/0003-backend.md).
+	return s.authenticate(mux)
 }
 
 func (s *Service) authenticate(mux *http.ServeMux) http.HandlerFunc {
@@ -104,7 +100,7 @@ func (s *Service) authenticate(mux *http.ServeMux) http.HandlerFunc {
 		_, pattern := mux.Handler(r)
 		switch s.authModes[pattern] {
 		case authRequired:
-			requireAuth(s.verifier, rateLimited(s.callerLimiter, callerKey, mux.ServeHTTP))(w, r)
+			requireAuth(s.verifier, mux.ServeHTTP)(w, r)
 		case authOptional:
 			optionalAuth(s.verifier, mux.ServeHTTP)(w, r)
 		default:

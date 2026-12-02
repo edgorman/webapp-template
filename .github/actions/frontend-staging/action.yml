@@ -36,6 +36,7 @@ runs:
       with:
         secrets: |-
           cloudflare_api_token: projects/${{ inputs.gcp_project_id }}/secrets/cloudflare_api_token/versions/latest
+          invoker_key: projects/${{ inputs.gcp_project_id }}/secrets/worker-invoker-key-stag/versions/latest
     - id: backend
       name: Get Backend URL
       shell: bash
@@ -49,17 +50,18 @@ runs:
     - id: short
       shell: bash
       run: echo "sha=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
-    - uses: ./.github/actions/frontend-artifact
+    - uses: ./.template/.github/actions/frontend-artifact
       with:
         reuse_from: ${{ inputs.reuse_from }}
         google_client_id: ${{ inputs.google_client_id }}
         gcp_project_id: ${{ inputs.gcp_project_id }}
-    - uses: ./.github/actions/frontend-deploy
+    - uses: ./.template/.github/actions/frontend-deploy
       with:
         cloudflare_api_token: ${{ steps.secrets.outputs.cloudflare_api_token }}
         cloudflare_project_name: ${{ inputs.worker_name }}
         cloudflare_account_id: ${{ inputs.cloudflare_account_id }}
         backend_url: ${{ steps.backend.outputs.backend_url }}
+        invoker_key: ${{ steps.secrets.outputs.invoker_key }}
         version: ${{ steps.short.outputs.sha }}
         environment: 'staging'
         site_url: ${{ inputs.site_url }}

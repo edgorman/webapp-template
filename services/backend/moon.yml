@@ -27,12 +27,8 @@ tasks:
     options:
       cache: false
       runInCI: true
+  # Part of `moon run :dev`, against root's Firestore emulator.
   dev:
-    command: 'go run ./cmd/backend'
-    env:
-      FIRESTORE_DATABASE: 'stag'
-    preset: 'server'
-  dev-local:
     command: 'go run ./cmd/backend'
     env:
       FIRESTORE_EMULATOR_HOST: '127.0.0.1:8081'
@@ -40,6 +36,11 @@ tasks:
       FIRESTORE_DATABASE: '(default)'
       ENVIRONMENT: 'local'
       DEV_AUTH: 'true'
+    preset: 'server'
+  dev-staging:
+    command: 'go run ./cmd/backend'
+    env:
+      FIRESTORE_DATABASE: 'stag'
     preset: 'server'
   publish:
     command: 'noop'

@@ -1,5 +1,5 @@
 output "service_urls" {
-  description = "Public URL of each Cloud Run service"
+  description = "URL of each Cloud Run service, which only the Worker may invoke"
   value       = { for name, service in google_cloud_run_v2_service.service : name => service.uri }
 }
 
@@ -9,7 +9,7 @@ output "firestore_database" {
 }
 
 output "uptime_check_ids" {
-  description = "Id of the uptime check polling each public service's /health endpoint"
+  description = "Id of the uptime check polling each service's /health endpoint"
   value       = { for name, check in google_monitoring_uptime_check_config.health : name => check.uptime_check_id }
 }
 

@@ -20,15 +20,15 @@ runs:
       name: Reuse the unchanged frontend
       if: inputs.reuse_from != ''
       continue-on-error: true
-      uses: ./.github/actions/frontend-fetch
+      uses: ./.template/.github/actions/frontend-fetch
       with:
         gcp_project_id: ${{ inputs.gcp_project_id }}
         sha: ${{ inputs.reuse_from }}
     - if: steps.reuse.outcome != 'success'
-      uses: ./.github/actions/frontend-build
+      uses: ./.template/.github/actions/frontend-build
       with:
         google_client_id: ${{ inputs.google_client_id }}
-    - uses: ./.github/actions/frontend-publish
+    - uses: ./.template/.github/actions/frontend-publish
       with:
         gcp_project_id: ${{ inputs.gcp_project_id }}
         sha: ${{ github.sha }}

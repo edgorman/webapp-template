@@ -1,5 +1,4 @@
 export interface RuntimeConfig {
-  backendUrl?: string
   version?: string
   environment?: string
   siteUrl: string
@@ -21,7 +20,6 @@ export async function resolveConfig(fetchImpl: typeof fetch = fetch): Promise<Ru
   } catch {
   }
   return {
-    backendUrl: nonEmpty(config.backendUrl) ?? import.meta.env.VITE_BACKEND_URL,
     version: nonEmpty(config.version),
     environment: nonEmpty(config.environment),
     siteUrl: nonEmpty(config.siteUrl) ?? window.location.origin,

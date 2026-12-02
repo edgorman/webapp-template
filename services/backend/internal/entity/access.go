@@ -2,10 +2,6 @@ package entity
 
 type Resource string
 
-const (
-	ResourceNote Resource = "note"
-)
-
 type Action string
 
 const (
@@ -18,18 +14,9 @@ const (
 type Access string
 
 const (
-	AccessPublic  Access = "public"
-	AccessPrivate Access = "private"
+	AccessPublic Access = "public"
+	AccessOwner  Access = "owner"
 )
-
-var policy = map[Resource]map[Action]Access{
-	ResourceNote: {
-		ActionRead:   AccessPublic,
-		ActionCreate: AccessPrivate,
-		ActionUpdate: AccessPrivate,
-		ActionDelete: AccessPrivate,
-	},
-}
 
 type Permission struct {
 	Resource Resource
@@ -46,7 +33,7 @@ func (p Permission) Allows(uid string) bool {
 	switch p.Access {
 	case AccessPublic:
 		return true
-	case AccessPrivate:
+	case AccessOwner:
 		return uid != "" && uid == p.OwnerID
 	default:
 		return false

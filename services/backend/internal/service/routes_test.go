@@ -29,6 +29,8 @@ func TestRouteAuthModes(t *testing.T) {
 
 	want := map[string]authMode{
 		"GET /health":           authNone,
+		"POST /session":         authNone,
+		"DELETE /session":       authNone,
 		"GET /notes":            authOptional,
 		"POST /notes":           authRequired,
 		"GET /notes/{id}":       authOptional,
@@ -51,7 +53,7 @@ func TestRouteAuthModes(t *testing.T) {
 
 func TestHandler_AppliesEachRoutesAuthMode(t *testing.T) {
 	status := func(verifier repository.TokenVerifier, method, path string, signedIn bool) int {
-		s := New(Config{Logger: slog.New(slog.DiscardHandler)}, newFakeNoteRepository(), newFakeUserRepository(), verifier)
+		s := New(Config{Logger: slog.New(slog.DiscardHandler)}, repository.Repositories{Notes: newFakeNoteRepository()}, newFakeUserRepository(), verifier)
 		req := httptest.NewRequest(method, path, nil)
 		if signedIn {
 			req.Header.Set(authorizationHeader, bearerPrefix+"token")

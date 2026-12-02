@@ -34,12 +34,12 @@ func TestNoteMappingRoundTrip(t *testing.T) {
 
 func TestNoteIDPattern(t *testing.T) {
 	for _, id := range []string{"Ab3dEf6hIj9lMn2pQr5t", "a"} {
-		if !noteIDPattern.MatchString(id) {
+		if !documentIDPattern.MatchString(id) {
 			t.Errorf("%q refused, want it admitted", id)
 		}
 	}
 	for _, id := range []string{"", ".", "..", "a/b", "__x__", "has space", strings.Repeat("a", 65)} {
-		if noteIDPattern.MatchString(id) {
+		if documentIDPattern.MatchString(id) {
 			t.Errorf("%q admitted, want it refused", id)
 		}
 	}

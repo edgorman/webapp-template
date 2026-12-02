@@ -60,11 +60,6 @@ resource "google_cloud_run_v2_service" "service" {
       }
 
       env {
-        name  = "CORS_ALLOWED_ORIGIN"
-        value = var.backend_cors_origin
-      }
-
-      env {
         name  = "GOOGLE_CLIENT_ID"
         value = var.google_client_id
       }
@@ -85,12 +80,47 @@ resource "google_cloud_run_v2_service" "service" {
   }
 }
 
-resource "google_cloud_run_v2_service_iam_member" "public" {
-  for_each = { for name, service in var.services : name => service if service.public }
+# Only the Worker may invoke the services; the browser reaches them through its /api
+# (docs/decisions/0004-frontend.md).
+resource "google_service_account" "worker" {
+  project      = var.gcp_project_id
+  account_id   = "worker-${var.environment}"
+  display_name = "Cloudflare Worker invoking Cloud Run (${var.environment})"
+}
+
+resource "google_cloud_run_v2_service_iam_member" "worker" {
+  for_each = var.services
 
   project  = google_cloud_run_v2_service.service[each.key].project
   location = google_cloud_run_v2_service.service[each.key].location
   name     = google_cloud_run_v2_service.service[each.key].name
   role     = "roles/run.invoker"
-  member   = "allUsers"
+  member   = "serviceAccount:${google_service_account.worker.email}"
+}
+
+# Cloudflare can't federate with Google, so the Worker signs with a key. It lives in this
+# state and in Secret Manager, where the deploy reads it into a Worker secret.
+resource "google_service_account_key" "worker" {
+  service_account_id = google_service_account.worker.name
+}
+
+resource "google_secret_manager_secret" "worker_key" {
+  project   = var.gcp_project_id
+  secret_id = "worker-invoker-key-${var.environment}"
+
+  replication {
+    auto {}
+  }
+}
+
+resource "google_secret_manager_secret_version" "worker_key" {
+  secret      = google_secret_manager_secret.worker_key.id
+  secret_data = base64decode(google_service_account_key.worker.private_key)
+}
+
+resource "google_secret_manager_secret_iam_member" "worker_key_ci" {
+  project   = var.gcp_project_id
+  secret_id = google_secret_manager_secret.worker_key.secret_id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${var.ci_service_account}"
 }

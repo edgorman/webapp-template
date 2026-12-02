@@ -149,7 +149,7 @@ func (s *Service) DeleteUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := s.notes.DeleteOwned(r.Context(), id); err != nil {
+	if err := s.resources.DeleteOwned(r.Context(), id); err != nil {
 		s.logger().Error("erasing account content failed", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal error")
 		return

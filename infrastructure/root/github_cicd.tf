@@ -30,6 +30,8 @@ locals {
     "roles/run.admin",
     "roles/datastore.admin",
     "roles/iam.serviceAccountAdmin",
+    "roles/iam.serviceAccountKeyAdmin",
+    "roles/secretmanager.admin",
     "roles/artifactregistry.admin",
     "roles/storage.admin",
   ]
@@ -64,10 +66,10 @@ resource "google_iam_workload_identity_pool_provider" "github_provider" {
   display_name                       = "GitHub Provider"
 
   attribute_mapping = {
-    "google.subject"             = "assertion.sub"
-    "attribute.repository"       = "assertion.repository"
-    "attribute.actor"            = "assertion.actor"
-    "attribute.job_workflow_ref" = "assertion.job_workflow_ref"
+    "google.subject"         = "assertion.sub"
+    "attribute.repository"   = "assertion.repository"
+    "attribute.actor"        = "assertion.actor"
+    "attribute.workflow_ref" = "assertion.workflow_ref"
   }
 
   attribute_condition = "assertion.repository == '${var.github_repository_owner}/${var.github_repository_name}'"
@@ -86,9 +88,11 @@ resource "google_service_account_iam_member" "github_plan_wif" {
 resource "google_service_account_iam_member" "github_renovate_wif" {
   service_account_id = google_service_account.github_renovate.name
   role               = "roles/iam.workloadIdentityUser"
-  member             = "principalSet://iam.googleapis.com/${google_iam_workload_identity_pool.github_pool.name}/attribute.job_workflow_ref/${local.repository}/.github/workflows/renovate.yaml@refs/heads/main"
+  member             = "principalSet://iam.googleapis.com/${google_iam_workload_identity_pool.github_pool.name}/attribute.workflow_ref/${local.repository}/.github/workflows/renovate.yaml@refs/heads/main"
 }
 
+# Bound to the caller's workflow on main: a reusable workflow's job_workflow_ref names the
+# template, which any repository could call (docs/decisions/0005-ci.md).
 resource "google_service_account_iam_member" "github_deploy_wif" {
   for_each = toset([
     "push-commit.yaml",
@@ -99,7 +103,7 @@ resource "google_service_account_iam_member" "github_deploy_wif" {
 
   service_account_id = google_service_account.github_deploy.name
   role               = "roles/iam.workloadIdentityUser"
-  member             = "principalSet://iam.googleapis.com/${google_iam_workload_identity_pool.github_pool.name}/attribute.job_workflow_ref/${local.repository}/.github/workflows/${each.key}@refs/heads/main"
+  member             = "principalSet://iam.googleapis.com/${google_iam_workload_identity_pool.github_pool.name}/attribute.workflow_ref/${local.repository}/.github/workflows/${each.key}@refs/heads/main"
 }
 
 locals {

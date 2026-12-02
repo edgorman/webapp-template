@@ -2,12 +2,12 @@ import { render } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { AppContext, type AppContextValue } from './context/AppContext'
-import type { Note } from './lib/api'
+import type { Api, Note } from './lib/api'
 
 export function fakeAppContext(overrides: Partial<AppContextValue> = {}): AppContextValue {
   return {
     user: null,
-    api: null,
+    api: {} as Api,
     authError: null,
     authReady: true,
     renderSignInButton: () => {},

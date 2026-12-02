@@ -7,5 +7,5 @@
     "MD060": false,
     "MD024": { "siblings_only": true }
   },
-  "ignores": ["**/node_modules/**", "CHANGELOG.md", "**/.moon/cache/**"]
+  "ignores": ["**/node_modules/**", "CHANGELOG.md", "**/.moon/cache/**", ".template/**"]
 }

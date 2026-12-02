@@ -14,11 +14,6 @@ function fakeApi(listNotes = vi.fn().mockResolvedValue(page([]))): Api {
 }
 
 describe('Landing', () => {
-  it('shows a message when no backend is configured', () => {
-    renderWithApp(<Landing />, { context: { api: null } })
-    expect(screen.getByText(/No backend deployed yet/)).toBeInTheDocument()
-  })
-
   it('renders notes in the order the backend returns them, each linked by id', async () => {
     const notes = [note({ id: 'new', title: 'New note' }), note({ id: 'old', title: 'Old note' })]
     renderWithApp(<Landing />, { context: { api: fakeApi(vi.fn().mockResolvedValue(page(notes))) } })

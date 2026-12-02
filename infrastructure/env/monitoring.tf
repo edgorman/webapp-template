@@ -16,11 +16,6 @@ locals {
 
   service_names = { for name, service in google_cloud_run_v2_service.service : name => service.name }
 
-  public_hosts = {
-    for name, service in google_cloud_run_v2_service.service :
-    name => trimprefix(service.uri, "https://") if var.services[name].public
-  }
-
   request_count_alerts = merge([for name, service in local.service_names : {
     "${name}-5xx" = {
       service   = service
@@ -45,47 +40,38 @@ locals {
       content   = <<-EOT
         `${service}` returned more than ${var.alert_client_error_count_threshold} client errors in
         five minutes. Break the request count down by `response_code` in Metrics Explorer first: a
-        wall of `401`s is someone trying tokens, `429`s are the rate limiter turning a caller away
-        (see the separate rate limiting alert), and `404`s on paths the API does not serve are a
-        scanner.
-      EOT
-    }
-    "${name}-429" = {
-      service   = service
-      filter    = "metric.label.response_code=429"
-      threshold = var.alert_rate_limited_count_threshold
-      title     = "is rate limiting callers"
-      condition = "429 responses in a 5 minute window"
-      subject   = "rate limiting callers"
-      content   = <<-EOT
-        `${service}` refused more than ${var.alert_rate_limited_count_threshold} requests with `429`
-        in five minutes, which is its rate limiter at work: someone is calling the API far faster
-        than using the site would. The limiter already bounds each caller on each instance, so this
-        is a notice rather than an outage. The request logs for the window show which paths and
-        which client addresses the refused requests came from.
+        wall of `401`s is someone trying tokens, and `404`s on paths the API does not serve are a
+        scanner. Rate limiting happens in the Worker, so its `429`s never reach this count.
       EOT
     }
   }]...)
 }
 
 resource "google_monitoring_uptime_check_config" "health" {
-  for_each = local.public_hosts
+  for_each = local.service_names
 
   project      = var.gcp_project_id
   display_name = "${local.service_names[each.key]} health"
   timeout      = "10s"
   period       = "900s"
 
+  # The services are private, so the check signs in as the Monitoring service agent, which holds
+  # run.routes.invoke by default. If a project lacks it, grant that agent roles/run.invoker.
   monitored_resource {
-    type = "uptime_url"
+    type = "cloud_run_revision"
 
     labels = {
-      project_id = var.gcp_project_id
-      host       = each.value
+      project_id   = var.gcp_project_id
+      service_name = each.value
+      location     = var.gcp_region
     }
   }
 
   http_check {
+    service_agent_authentication {
+      type = "OIDC_TOKEN"
+    }
+
     path           = "/health"
     port           = 443
     use_ssl        = true
@@ -116,7 +102,7 @@ resource "google_monitoring_alert_policy" "uptime" {
     condition_threshold {
       filter = join(" AND ", [
         "metric.type=\"monitoring.googleapis.com/uptime_check/check_passed\"",
-        "resource.type=\"uptime_url\"",
+        "resource.type=\"cloud_run_revision\"",
         "metric.label.check_id=\"${each.value.uptime_check_id}\"",
       ])
 
@@ -128,7 +114,7 @@ resource "google_monitoring_alert_policy" "uptime" {
         alignment_period     = "1200s"
         per_series_aligner   = "ALIGN_NEXT_OLDER"
         cross_series_reducer = "REDUCE_COUNT_FALSE"
-        group_by_fields      = ["resource.label.host"]
+        group_by_fields      = ["resource.label.service_name"]
       }
 
       trigger {
@@ -143,7 +129,7 @@ resource "google_monitoring_alert_policy" "uptime" {
     subject   = "${local.service_names[each.key]} health check failing"
     mime_type = "text/markdown"
     content   = <<-EOT
-      The uptime check against `https://${local.public_hosts[each.key]}/health` is failing from more
+      The uptime check against `${local.service_names[each.key]}`'s `/health` is failing from more
       than one region. Either the Cloud Run service is down or it is answering with something other
       than the `{"status":"ok",...}` body of the Debug Endpoint Contract.
 

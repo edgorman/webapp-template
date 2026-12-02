@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"time"
 
 	"google.golang.org/api/idtoken"
 
@@ -36,5 +37,5 @@ func (v *TokenVerifier) Verify(ctx context.Context, idToken string) (entity.Call
 		return entity.Caller{}, fmt.Errorf("unexpected issuer %q", payload.Issuer)
 	}
 
-	return entity.Caller{UID: payload.Subject}, nil
+	return entity.Caller{UID: payload.Subject, ExpiresAt: time.Unix(payload.Expires, 0)}, nil
 }

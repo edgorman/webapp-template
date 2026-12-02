@@ -11,7 +11,6 @@ const { mockGetCurrentUser, mockPutUser } = vi.hoisted(() => ({
 vi.mock('../hooks/useGoogleAuth', () => ({
   useGoogleAuth: () => ({
     user: { id: 'uid-1', email: 'a@b.com', name: 'Ada' },
-    authHeaders: {},
     error: null,
     ready: true,
     renderButton: () => {},
@@ -43,7 +42,7 @@ function Probe() {
 
 function renderProvider() {
   return render(
-    <AppProvider config={{ siteUrl: 'https://app.example.com', siteName: 'Example App', backendUrl: 'http://api.test' }}>
+    <AppProvider config={{ siteUrl: 'https://app.example.com', siteName: 'Example App'}}>
       <Probe />
     </AppProvider>,
   )

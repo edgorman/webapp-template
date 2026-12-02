@@ -54,7 +54,7 @@ func TestNote_SetTitle(t *testing.T) {
 	if err := note.SetTitle(""); err != nil {
 		t.Errorf("SetTitle(\"\") = %v, want no error", err)
 	}
-	if err := note.SetTitle(strings.Repeat("a", MaxTitleLength+1)); err == nil {
+	if err := note.SetTitle(strings.Repeat("a", NoteTitleMaxLength+1)); err == nil {
 		t.Error("SetTitle over the limit = nil, want a ValidationError")
 	}
 }
@@ -68,7 +68,7 @@ func TestNote_SetBody_PreservesWhitespace(t *testing.T) {
 	if note.Body != "\n  indented\n" {
 		t.Errorf("Body = %q, want the whitespace preserved", note.Body)
 	}
-	if err := note.SetBody(strings.Repeat("a", MaxBodyLength+1)); err == nil {
+	if err := note.SetBody(strings.Repeat("a", NoteBodyMaxLength+1)); err == nil {
 		t.Error("SetBody over the limit = nil, want a ValidationError")
 	}
 }
@@ -118,7 +118,7 @@ func TestNote_Validate(t *testing.T) {
 	if err := (Note{OwnerID: "owner", Visibility: "everyone"}).Validate(); err == nil {
 		t.Error("Validate with a bad visibility = nil, want an error")
 	}
-	if err := (Note{OwnerID: "owner", Title: strings.Repeat("a", MaxTitleLength+1), Visibility: VisibilityPublic}).Validate(); err == nil {
+	if err := (Note{OwnerID: "owner", Title: strings.Repeat("a", NoteTitleMaxLength+1), Visibility: VisibilityPublic}).Validate(); err == nil {
 		t.Error("Validate with an overlong title = nil, want an error")
 	}
 	if err := (Note{Visibility: VisibilityPublic}).Validate(); err == nil {

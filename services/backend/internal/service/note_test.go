@@ -275,7 +275,7 @@ func TestCreateNote_RejectsInvalidFields(t *testing.T) {
 	s := newTestService(nil, nil)
 	for _, req := range []*api.NoteRequest{
 		{Title: "t", Visibility: "everyone"},
-		{Title: strings.Repeat("a", entity.MaxTitleLength+1), Visibility: "public"},
+		{Title: strings.Repeat("a", entity.NoteTitleMaxLength+1), Visibility: "public"},
 	} {
 		rec := httptest.NewRecorder()
 		s.CreateNote(rec, withUID(httptest.NewRequest(http.MethodPost, "/notes", noteRequestBody(t, req)), "ann"))

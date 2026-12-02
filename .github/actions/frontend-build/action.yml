@@ -10,7 +10,7 @@ inputs:
 runs:
   using: "composite"
   steps:
-    - uses: ./.github/actions/frontend-node
+    - uses: ./.template/.github/actions/frontend-node
 
     - name: Install Dependencies
       shell: bash

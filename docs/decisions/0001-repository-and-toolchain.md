@@ -16,6 +16,8 @@ One repository holds a Go API, a React frontend, an OpenAPI contract, Terraform 
 - **CI installs the toolchain uncached, then runs `moon setup`.** Both avoid `proto-shim: ... Permission denied`:
   - A restored cache loses the shim's executable bit.
   - moon installing its own proto while a task is already calling a shim races it.
+- **`moon run :dev` runs the whole app locally:** root's Firestore emulator, `services/backend:dev` against it with `DEV_AUTH`, and `services/frontend:dev`, whose Vite server proxies `/api` the way the Worker does ([4](0004-frontend.md)).
+- **The README's architecture diagram is generated** by `resourcegen` from `infrastructure/env/services.auto.tfvars.json` and the spec's resources ([2](0002-api-contract.md)), so `api-drift` fails when it falls behind.
 - **Renovate runs from `renovate.yaml`** with the GitHub PAT, weekly.
   - It opens one grouped `build(deps):` PR per area: `backend-deps`, `frontend-deps`, `infrastructure-deps` and `ci-deps`.
   - A pin no package manager covers has a `# renovate:` comment on the line above.

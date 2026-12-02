@@ -14,11 +14,6 @@ variable "environment" {
   type        = string
 }
 
-variable "backend_cors_origin" {
-  description = "Origin allowed to call the services from a browser: this environment's frontend URL. CI passes the STAGING_URL or PRODUCTION_URL Actions variable, which root derives from the Worker's domain."
-  type        = string
-}
-
 variable "initial_image" {
   description = "Placeholder image for each Cloud Run service's initial creation; CI deploys the real image afterward (drift ignored, see cloud_run.tf)."
   type        = string
@@ -28,14 +23,12 @@ variable "initial_image" {
 variable "services" {
   description = <<-EOT
     Every Cloud Run service, keyed by the binary under services/backend/cmd/ that is its image, set in
-    services.auto.tfvars.json (docs/decisions/0007-infrastructure.md). Each serves /health.
-      public        anyone may invoke it; false needs an IAM invoker.
-      max_instances most instances it may scale out to; 1 for anything using the in-memory rate
-                    limiter (docs/decisions/0003-backend.md).
+    services.auto.tfvars.json (docs/decisions/0007-infrastructure.md). Each serves /health, and only
+    the Worker may invoke it; the Worker's /api reaches the one named backend.
+      max_instances most instances it may scale out to.
       firestore     its runtime identity may use this environment's Firestore database.
   EOT
   type = map(object({
-    public        = bool
     max_instances = number
     firestore     = bool
   }))
@@ -76,13 +69,18 @@ variable "alert_latency_threshold_ms" {
 }
 
 variable "alert_client_error_count_threshold" {
-  description = "How many 4xx responses in a five minute window the backend may serve before alerting. Deliberately high: 404s from stale or mistyped links are ordinary traffic, so this is meant to catch floods of 401s or 429s, not browsing."
+  description = "How many 4xx responses in a five minute window the backend may serve before alerting. Deliberately high: 404s from stale or mistyped links are ordinary traffic, so this is meant to catch floods of 401s, not browsing."
   type        = number
   default     = 100
 }
 
-variable "alert_rate_limited_count_threshold" {
-  description = "How many 429 responses in a five minute window the backend may serve before alerting. A 429 is only ever the backend's own rate limiter refusing a caller, so any sustained number of them means someone is calling the API far faster than using the site would."
-  type        = number
-  default     = 20
+variable "firestore_indexes" {
+  description = "Composite indexes the generated repositories query with, keyed by name. resourcegen writes them to firestore_indexes.auto.tfvars.json from packages/api/openapi.yaml."
+  type = map(object({
+    collection = string
+    fields = list(object({
+      field_path = string
+      order      = string
+    }))
+  }))
 }

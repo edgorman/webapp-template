@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
-import { errorMessage } from '../lib/api'
+import { errorMessage, newResourceLinks } from '../lib/api'
 import { releaseUrl } from '../lib/format'
 import { GoogleSignInButton } from './GoogleSignInButton'
 
@@ -18,7 +18,7 @@ function UsernameForm() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  if (!api || !profile) return null
+  if (!profile) return null
   const changed = username.trim() !== '' && username.trim() !== profile.username
 
   return (
@@ -52,10 +52,10 @@ function DeleteAccount({ onDeleted }: { onDeleted: () => void }) {
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  if (!api || !profile) return null
+  if (!profile) return null
 
   const remove = () => {
-    if (!window.confirm('Delete your account and every note you wrote? This cannot be undone.')) return
+    if (!window.confirm('Delete your account and everything you wrote? This cannot be undone.')) return
     setDeleting(true)
     setError(null)
     api
@@ -119,9 +119,11 @@ export function AccountPanel({ onClose }: Props) {
             </div>
             {profileError && <p role="alert">{profileError}</p>}
             <UsernameForm key={profile?.username} />
-            <Link to="/note/new" className="btn btn-primary btn-block" onClick={onClose}>
-              New note
-            </Link>
+            {newResourceLinks.map(({ label, href }) => (
+              <Link key={href} to={href} className="btn btn-primary btn-block" onClick={onClose}>
+                {label}
+              </Link>
+            ))}
             <button type="button" className="btn btn-ghost btn-block" onClick={() => { signOut(); onClose() }}>
               Sign out
             </button>
@@ -129,7 +131,7 @@ export function AccountPanel({ onClose }: Props) {
           </>
         ) : (
           <>
-            <p className="text-muted">Sign in to write and manage your notes.</p>
+            <p className="text-muted">Sign in to write and manage what you publish.</p>
             {authError ? <p role="alert">{authError}</p> : <GoogleSignInButton ready={authReady} onRender={renderSignInButton} />}
           </>
         )}

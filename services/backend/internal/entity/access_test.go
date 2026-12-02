@@ -11,9 +11,9 @@ func TestPermission_Allows(t *testing.T) {
 	}{
 		{"public admits a stranger", Permission{Access: AccessPublic, OwnerID: "owner"}, "stranger", true},
 		{"public admits nobody at all", Permission{Access: AccessPublic, OwnerID: "owner"}, "", true},
-		{"private admits its owner", Permission{Access: AccessPrivate, OwnerID: "owner"}, "owner", true},
-		{"private refuses a stranger", Permission{Access: AccessPrivate, OwnerID: "owner"}, "stranger", false},
-		{"private refuses the anonymous caller", Permission{Access: AccessPrivate}, "", false},
+		{"owner admits its owner", Permission{Access: AccessOwner, OwnerID: "owner"}, "owner", true},
+		{"owner refuses a stranger", Permission{Access: AccessOwner, OwnerID: "owner"}, "stranger", false},
+		{"owner refuses the anonymous caller", Permission{Access: AccessOwner}, "", false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := tt.permission.Allows(tt.uid); got != tt.want {
@@ -50,7 +50,7 @@ func TestPolicyDeclaresValidAccess(t *testing.T) {
 			t.Errorf("%q declares no actions", resource)
 		}
 		for action, access := range actions {
-			if access != AccessPublic && access != AccessPrivate {
+			if access != AccessPublic && access != AccessOwner {
 				t.Errorf("%q/%q is %q, which is not a mode", resource, action, access)
 			}
 		}

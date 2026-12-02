@@ -1,0 +1,194 @@
+name: 'Security (reusable)'
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      go: ${{ github.event_name != 'pull_request' || fromJSON(steps.affected.outputs.affected || '{}').go }}
+      frontend: ${{ github.event_name != 'pull_request' || fromJSON(steps.affected.outputs.affected || '{}').frontend }}
+      workflows: ${{ github.event_name != 'pull_request' || fromJSON(steps.affected.outputs.affected || '{}').workflows }}
+      terraform: ${{ github.event_name != 'pull_request' || fromJSON(steps.affected.outputs.affected || '{}').terraform }}
+      image: ${{ github.event_name != 'pull_request' || fromJSON(steps.affected.outputs.affected || '{}').image }}
+      secrets: ${{ github.event_name != 'pull_request' || fromJSON(steps.affected.outputs.affected || '{}').secrets }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          filter: 'blob:none'
+      - name: Check out the template
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .template
+          persist-credentials: false
+      - id: affected
+        if: github.event_name == 'pull_request'
+        uses: ./.template/.github/actions/moon-affected
+        with:
+          tasks: |
+            go=services/backend:scan-go
+            image=services/backend:scan-image
+            frontend=services/frontend:scan
+            workflows=root:scan-workflows
+            secrets=root:scan-secrets
+            terraform=infra-root:scan infra-env:scan
+
+  go:
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Check out the template
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .template
+          persist-credentials: false
+      - uses: ./.template/.github/actions/setup-moon
+        with:
+          auto-install: true
+      - name: Install scanners
+        run: |
+          # renovate: datasource=go depName=golang.org/x/vuln
+          GOBIN="$RUNNER_TEMP/bin" go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
+          # renovate: datasource=go depName=github.com/securego/gosec/v2
+          GOBIN="$RUNNER_TEMP/bin" go install github.com/securego/gosec/v2/cmd/gosec@v2.30.0
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: govulncheck
+        working-directory: services/backend
+        run: ../../.template/.github/scripts/advisory.sh govulncheck 3 govulncheck ./...
+      - name: gosec
+        working-directory: services/backend
+        run: ../../.template/.github/scripts/advisory.sh gosec 1 gosec -no-fail ./...
+
+  frontend:
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Check out the template
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .template
+          persist-credentials: false
+      - uses: ./.template/.github/actions/frontend-node
+      - name: npm audit
+        working-directory: services/frontend
+        run: ../../.template/.github/scripts/advisory.sh 'npm audit' 1 npm audit --omit=dev
+
+  workflows:
+    needs: changes
+    if: needs.changes.outputs.workflows == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Check out the template
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .template
+          persist-credentials: false
+      - uses: ./.template/.github/actions/setup-moon
+        with:
+          auto-install: true
+      - name: Install scanners
+        run: |
+          # renovate: datasource=go depName=github.com/rhysd/actionlint
+          GOBIN="$RUNNER_TEMP/bin" go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          # renovate: datasource=pypi depName=zizmor
+          pip install --user zizmor==1.32.0
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: actionlint
+        run: .template/.github/scripts/advisory.sh actionlint 1 actionlint
+      - name: zizmor
+        run: .template/.github/scripts/advisory.sh zizmor 1 zizmor --no-exit-codes .github
+
+  terraform:
+    needs: changes
+    if: needs.changes.outputs.terraform == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Check out the template
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .template
+          persist-credentials: false
+      - uses: ./.template/.github/actions/setup-moon
+        with:
+          auto-install: true
+      - name: Install tflint
+        run: |
+          # renovate: datasource=go depName=github.com/terraform-linters/tflint
+          GOBIN="$RUNNER_TEMP/bin" go install github.com/terraform-linters/tflint@v0.66.0
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: tflint
+        working-directory: infrastructure
+        run: ../.template/.github/scripts/advisory.sh tflint 2 tflint --recursive
+      - name: trivy config
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: config
+          scan-ref: infrastructure
+          exit-code: '0'
+
+  image:
+    needs: changes
+    if: needs.changes.outputs.image == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Build the backend image
+        run: docker build -t backend:scan services/backend
+      - name: trivy image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: backend:scan
+          exit-code: '0'
+
+  secrets:
+    needs: changes
+    if: needs.changes.outputs.secrets == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - name: Check out the template
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .template
+          persist-credentials: false
+      - uses: ./.template/.github/actions/setup-moon
+        with:
+          auto-install: true
+      - name: Install gitleaks
+        run: |
+          # renovate: datasource=go depName=github.com/zricethezav/gitleaks/v8
+          GOBIN="$RUNNER_TEMP/bin" go install github.com/zricethezav/gitleaks/v8@v8.30.1
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: gitleaks
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          range=()
+          if [ "$EVENT" = pull_request ]; then range=(--log-opts "origin/main..HEAD"); fi
+          .template/.github/scripts/advisory.sh gitleaks 2 gitleaks detect --no-banner --redact --exit-code 2 "${range[@]}"

@@ -21,7 +21,7 @@
 - **Promotion** (`promote-release.yaml`), all from the tagged commit:
   1. Applies prod's infrastructure.
   2. Adds `release-<tag>` to each image and deploys it to `<service>-prod`.
-  3. Fetches the bundle and deploys it to `<app_name>-prod` with prod's `config.json`.
+  3. Fetches the bundle and deploys it to `<app_name>-prod` with prod's `config.json`, and with the `worker-prod` key as its `GCP_INVOKER_KEY` secret ([4](0004-frontend.md)).
 - **Rollback** is running Promote Release by hand with an earlier tag, which re-applies and redeploys that release.
 - **`apply-infrastructure-prod.yaml`** applies prod outside a release, after typing `apply`. It is only for backfilling a resource a release will need.
 - **Retention.**

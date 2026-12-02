@@ -175,7 +175,7 @@ func TestEmulatorNote_PagesThroughTiedTimestamps(t *testing.T) {
 	at := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	for _, id := range []string{"a", "b", "c"} {
 		note := entity.Note{OwnerID: "ann", Title: id, Visibility: entity.VisibilityPublic, CreatedAt: at, UpdatedAt: at}
-		if _, err := notes.notes.Doc(id).Set(ctx, noteToDocument(note)); err != nil {
+		if _, err := notes.collection.Doc(id).Set(ctx, noteToDocument(note)); err != nil {
 			t.Fatalf("Set(%s): %v", id, err)
 		}
 	}
