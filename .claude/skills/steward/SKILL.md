@@ -44,7 +44,7 @@ Three checks are required (`.github/settings.yml`): `required`, the last job of 
 
 **The `security.yaml` scanners are advisory.** They never fail a run and are not required checks. Read their job summaries (and warning annotations) for what they found, and mention anything relevant to the diff in the PR; don't treat a finding as a CI failure (`docs/decisions/0017-advisory-security-scanning.md`).
 
-**Toolchain errors are not test failures.** `proto-shim: ... Permission denied (os error 13)` is the known toolchain cache bug that `cache: false` works around in every job. If it shows up anyway, it failed before any task ran, so one re-run is allowed.
+**Toolchain errors are not test failures.** `proto-shim: ... Permission denied (os error 13)` is a toolchain race that `setup-moon` prevents with `cache: false` and `moon setup` (decision 10). If it shows up anyway, the task never ran, so one re-run is allowed.
 
 ## Infrastructure plans
 
