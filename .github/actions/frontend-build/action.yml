@@ -17,8 +17,6 @@ runs:
       working-directory: services/frontend
       run: npm ci
 
-    # The bundle is environment-neutral - no backend URL baked in - so one dist/ serves every
-    # environment, told its backend at deploy time via config.json (decision 11).
     - name: Build
       shell: bash
       working-directory: services/frontend

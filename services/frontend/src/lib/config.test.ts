@@ -1,6 +1,5 @@
 import { DEFAULT_SITE_NAME, resolveConfig } from './config'
 
-// What the site falls back to with no config.json naming it.
 const site = { siteUrl: window.location.origin, siteName: DEFAULT_SITE_NAME }
 
 function mockFetch(impl: () => Promise<Partial<Response>>) {
@@ -30,7 +29,6 @@ describe('resolveConfig', () => {
     await expect(resolveConfig()).resolves.toEqual(config)
   })
 
-  // vite.config.ts sets VITE_BACKEND_URL to http://api.test for every test in this suite.
   it('falls back to VITE_BACKEND_URL and the page origin, with no version or environment, when config.json is missing (404)', async () => {
     mockFetch(() => Promise.resolve({ ok: false, status: 404 }))
 

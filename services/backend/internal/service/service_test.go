@@ -18,12 +18,9 @@ import (
 	"github.com/edgorman/webapp-template/services/backend/internal/repository"
 )
 
-// fakeNoteRepository is an in-memory repository.NoteRepository.
 type fakeNoteRepository struct {
-	notes  map[string]entity.Note
-	nextID int
-	// deleteOwnedErr fails the next DeleteOwned, and is cleared by it, so a test can cut an
-	// erasure off partway.
+	notes          map[string]entity.Note
+	nextID         int
 	deleteOwnedErr error
 }
 
@@ -45,8 +42,6 @@ func (r *fakeNoteRepository) Get(_ context.Context, id string) (entity.Note, err
 	return note, nil
 }
 
-// List mirrors the Firestore repository's contract - filter by readability, sort newest first, cut
-// at the StartAfter cursor, cap at Limit, report whether anything was cut.
 func (r *fakeNoteRepository) List(_ context.Context, uid string, params repository.ListParams) ([]entity.Note, bool, error) {
 	limit := params.Limit
 	if limit <= 0 {
@@ -118,19 +113,12 @@ func (r *fakeNoteRepository) DeleteOwned(_ context.Context, ownerID string) erro
 	return nil
 }
 
-// fakeUserRepository is an in-memory repository.UserRepository. usernames mirrors the reservation
-// collection the Firestore implementation keeps, so uniqueness is enforced here too rather than
-// assumed. gets counts lookups so a test can assert a handler did not reach the datastore.
 type fakeUserRepository struct {
 	users     map[string]entity.User
 	usernames map[string]string
 	gets      int
-	// beforePut lets a test fail a write the in-memory state would otherwise allow, which is the
-	// only way to provoke a username collision when the name being written is generated at random.
 	beforePut func(entity.User) error
-	// getErr fails a lookup by id the in-memory state would otherwise answer, for a test asserting
-	// that a handler which needs the caller's own profile does not carry on without it.
-	getErr error
+	getErr    error
 }
 
 func newFakeUserRepository() *fakeUserRepository {
@@ -140,7 +128,6 @@ func newFakeUserRepository() *fakeUserRepository {
 	}
 }
 
-// seed stores a profile and its reservation together, as a real write would.
 func (r *fakeUserRepository) seed(user entity.User) {
 	r.users[user.ID] = user
 	r.usernames[user.UsernameKey()] = user.ID
@@ -209,9 +196,6 @@ func (r *fakeUserRepository) Delete(_ context.Context, id string) error {
 	return nil
 }
 
-// fakeVerifier is an in-memory repository.TokenVerifier, standing in for the signed identity a
-// provider would return. Only the uid is configurable, since that is the whole of what anything
-// downstream decides with.
 type fakeVerifier struct {
 	uid string
 	err error
@@ -224,7 +208,6 @@ func (f fakeVerifier) Verify(_ context.Context, _ string) (entity.Caller, error)
 	return entity.Caller{UID: f.uid, Email: "user@example.com", Name: "User", EmailVerified: true}, nil
 }
 
-// newTestService builds a Service over the given fakes, filling in whichever is nil.
 func newTestService(notes repository.NoteRepository, users repository.UserRepository) *Service {
 	if notes == nil {
 		notes = newFakeNoteRepository()
@@ -236,8 +219,7 @@ func newTestService(notes repository.NoteRepository, users repository.UserReposi
 		Config{
 			Environment: "test",
 			Commit:      "abc123",
-			// Quiet by default; a test asserting on what is logged points this at a buffer.
-			Logger: slog.New(slog.DiscardHandler),
+			Logger:      slog.New(slog.DiscardHandler),
 		},
 		notes, users, fakeVerifier{uid: "caller"},
 	)
@@ -247,14 +229,10 @@ func withUID(req *http.Request, uid string) *http.Request {
 	return req.WithContext(context.WithValue(req.Context(), callerContextKey, entity.Caller{UID: uid}))
 }
 
-// wireError is what a non-2xx response body actually carries, spelled out here rather than
-// decoded into api.ErrorResponse - see wireNote (note_test.go) for why: reusing the production type would hide the wire, since both sides would move together
-// and a field leaving the body would assert nothing. Declared separately, a rename fails here.
 type wireError struct {
 	Error string `json:"error"`
 }
 
-// decodeAPIError asserts the response carries a JSON error body rather than plain text.
 func decodeAPIError(t *testing.T, rec *httptest.ResponseRecorder) wireError {
 	t.Helper()
 
@@ -271,17 +249,12 @@ func decodeAPIError(t *testing.T, rec *httptest.ResponseRecorder) wireError {
 	return body
 }
 
-// routed serves requests through the generated routes alone, with no authentication, so a test
-// injects its caller with withUID. Path and query parameters are bound exactly as in production,
-// which calling a handler method directly would skip.
 func routed(s *Service) http.Handler {
 	mux := http.NewServeMux()
 	api.HandlerWithOptions(s, api.StdHTTPServerOptions{BaseRouter: mux, ErrorHandlerFunc: badRequest})
 	return mux
 }
 
-// assertJSONBody compares a response body with the JSON it must carry, key for key: the order of
-// an object's keys is not part of the contract, so only the names and values are pinned.
 func assertJSONBody(t *testing.T, rec *httptest.ResponseRecorder, want string) {
 	t.Helper()
 

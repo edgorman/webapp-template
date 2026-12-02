@@ -1,28 +1,38 @@
-# Dedicated runtime identity scoped to Firestore alone, not the default compute service account.
-resource "google_service_account" "backend_runtime" {
+
+resource "google_service_account" "runtime" {
+  for_each = var.services
+
   project      = var.gcp_project_id
-  account_id   = "backend-runtime"
-  display_name = "Backend Cloud Run runtime"
+  account_id   = "${each.key}-${var.environment}"
+  display_name = "${each.key} Cloud Run runtime (${var.environment})"
 }
 
-resource "google_project_iam_member" "backend_runtime_datastore_user" {
+resource "google_project_iam_member" "runtime_datastore_user" {
+  for_each = { for name, service in var.services : name => service if service.firestore }
+
   project = var.gcp_project_id
   role    = "roles/datastore.user"
-  member  = "serviceAccount:${google_service_account.backend_runtime.email}"
+  member  = "serviceAccount:${google_service_account.runtime[each.key].email}"
+
+  condition {
+    title      = "${var.environment}-database-only"
+    expression = "resource.name == \"projects/${var.gcp_project_id}/databases/${var.environment}\""
+  }
 }
 
-# CI needs actAs to attach this service account below; no role in github_cicd.tf covers it.
-resource "google_service_account_iam_member" "backend_runtime_actas" {
-  service_account_id = google_service_account.backend_runtime.name
+resource "google_service_account_iam_member" "runtime_actas" {
+  for_each = var.services
+
+  service_account_id = google_service_account.runtime[each.key].name
   role               = "roles/iam.serviceAccountUser"
   member             = "serviceAccount:${var.ci_service_account}"
 }
 
-resource "google_cloud_run_v2_service" "backend" {
-  depends_on = [google_project_service.run]
+resource "google_cloud_run_v2_service" "service" {
+  for_each = var.services
 
   project  = var.gcp_project_id
-  name     = "backend-${var.environment}"
+  name     = "${each.key}-${var.environment}"
   location = var.gcp_region
   ingress  = "INGRESS_TRAFFIC_ALL"
 
@@ -31,15 +41,14 @@ resource "google_cloud_run_v2_service" "backend" {
   }
 
   template {
-    service_account = google_service_account.backend_runtime.email
+    service_account = google_service_account.runtime[each.key].email
 
-    # Capped to match the in-memory rate limiter; see var.backend_max_instances.
     scaling {
-      max_instance_count = var.backend_max_instances
+      max_instance_count = each.value.max_instances
     }
 
     containers {
-      image = var.backend_initial_image
+      image = var.initial_image
 
       ports {
         container_port = 8080
@@ -59,11 +68,15 @@ resource "google_cloud_run_v2_service" "backend" {
         name  = "GOOGLE_CLIENT_ID"
         value = var.google_client_id
       }
+
+      env {
+        name  = "FIRESTORE_DATABASE"
+        value = var.environment
+      }
     }
   }
 
   lifecycle {
-    # CI deploys the real image, and gcloud stamps client/client_version - neither is real drift.
     ignore_changes = [
       template[0].containers[0].image,
       client,
@@ -72,11 +85,12 @@ resource "google_cloud_run_v2_service" "backend" {
   }
 }
 
-# Public API called directly from the browser, so it's deliberately open rather than invoker-restricted.
 resource "google_cloud_run_v2_service_iam_member" "public" {
-  project  = google_cloud_run_v2_service.backend.project
-  location = google_cloud_run_v2_service.backend.location
-  name     = google_cloud_run_v2_service.backend.name
+  for_each = { for name, service in var.services : name => service if service.public }
+
+  project  = google_cloud_run_v2_service.service[each.key].project
+  location = google_cloud_run_v2_service.service[each.key].location
+  name     = google_cloud_run_v2_service.service[each.key].name
   role     = "roles/run.invoker"
   member   = "allUsers"
 }

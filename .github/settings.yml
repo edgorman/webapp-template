@@ -1,15 +1,7 @@
-# This file is synced to GitHub by https://github.com/repository-settings/app
-#
-# Repository settings, branch protection, and labels are managed declaratively
-# from here. Edit this file (via a pull request) rather than changing settings
-# by hand in the GitHub UI — manual changes will be reverted on the next sync.
 
 repository:
-  # General
   name: webapp-template
   description: Template for a full-stack web app - Go on Cloud Run, React on Cloudflare Workers, Terraform, moon, trunk-based CI/CD.
-  # A GitHub template repository, so "Use this template" creates new repositories from it. A
-  # repository made from it sets this back to false along with its own name (docs/new-repo.md).
   is_template: true
   private: false
   has_issues: true
@@ -19,8 +11,6 @@ repository:
 
   default_branch: main
 
-  # Merge button behaviour — squash-only keeps trunk history linear, which the
-  # release-please's reading of Conventional Commit subjects (.github/AGENTS.md) depends on.
   allow_squash_merge: true
   allow_merge_commit: false
   allow_rebase_merge: false
@@ -28,7 +18,6 @@ repository:
   squash_merge_commit_message: PR_BODY
   delete_branch_on_merge: true
 
-  # Security
   enable_automated_security_fixes: true
   enable_vulnerability_alerts: true
 
@@ -52,22 +41,11 @@ labels:
 branches:
   - name: main
     protection:
-      # Require every change to land via reviewed PR — trunk-based dev with
-      # no direct pushes to main.
       required_pull_request_reviews:
         required_approving_review_count: 1
         dismiss_stale_reviews: true
         require_code_owner_reviews: true
 
-      # Three checks that report on every PR, normal or release. `required` is the last job of
-      # .github/workflows/pull-request.yaml: it waits for the lint, test, API-drift and plan jobs,
-      # which a change may skip (a release PR skips most of them), and fails only if one that ran
-      # failed. `pr-title` and `api-breaking` are in conventions.yaml and always run. Naming the
-      # skippable jobs here would list them as required when they were skipped.
-      #
-      # `strict: true` makes each PR re-run CI after every merge ahead of it. A merge queue would
-      # batch that, but GitHub only offers merge queues to organization-owned repositories, and
-      # this one is user-owned, so there is no queue to configure here.
       required_status_checks:
         strict: true
         contexts:
@@ -75,9 +53,6 @@ branches:
           - pr-title
           - api-breaking
 
-      # Stays false on purpose: Claude Code opens PRs as the repository owner, GitHub never lets an
-      # author approve their own PR, so the owner merges those with the admin override. Revisit
-      # once a second code owner can approve them.
       enforce_admins: false
       required_linear_history: true
       required_conversation_resolution: true

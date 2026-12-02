@@ -1,8 +1,5 @@
 name: 'Push Commit'
 
-# Every push to main except a release-please release commit, which push-release.yaml handles. A
-# release commit changes only the files release-please owns, and a push that changes only those is
-# the one `paths-ignore` skips; a push that also changes anything else runs both files.
 on:
   push:
     branches:
@@ -19,25 +16,20 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # moon decides which Terraform deployments an apply reaches, as pull-request.yaml's `changed` job
-  # decides which to plan. The publish markers decide which of the backend and frontend are
-  # rebuilt; the rest reuse base_sha's artifacts (decision 12).
   changed:
-    # Skipped until root's bootstrap writes the repository variables (docs/new-repo.md); everything
-    # that deploys waits on this job.
     if: vars.WORKLOAD_IDENTITY_PROVIDER != ''
     runs-on: ubuntu-latest
     permissions:
       contents: read
       actions: read
     outputs:
-      # With no base to diff against, everything is affected.
       infrastructure-root: ${{ steps.base.outputs.base == '' || fromJSON(steps.affected.outputs.affected || '{}').root }}
       infrastructure-staging: ${{ steps.base.outputs.base == '' || fromJSON(steps.affected.outputs.affected || '{}').staging }}
       backend: ${{ steps.base.outputs.base == '' || fromJSON(steps.affected.outputs.affected || '{}').backend }}
       frontend: ${{ steps.base.outputs.base == '' || fromJSON(steps.affected.outputs.affected || '{}').frontend }}
       deployable: ${{ steps.base.outputs.base == '' || fromJSON(steps.affected.outputs.affected || '{}').deployable }}
       base_sha: ${{ steps.base.outputs.base_sha }}
+      matrix: ${{ steps.services.outputs.matrix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -49,12 +41,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # Diffed against the last commit this workflow fully processed (decision 8): the
-          # previous commit when its own run succeeded, else the newest release tag before this
-          # commit. So a merge builds and applies only what it changes, not everything since the last
-          # release. A cancelled or failed run is never the base, so its work is redone. HEAD~1 is
-          # the diff end, so a re-run of a tagged commit sees its own changes. With no base, every
-          # deployment is marked affected.
           base=
           prev=$(git rev-parse HEAD~1)
           if [ "$(gh run list --workflow push-commit.yaml --branch main --commit "$prev" --status success --json databaseId --jq length)" -gt 0 ]; then
@@ -67,6 +53,8 @@ jobs:
             echo "Diffing against $base"
             echo "base_sha=$(git rev-list -n 1 "$base")" >> "$GITHUB_OUTPUT"
           fi
+      - id: services
+        run: echo "matrix=$(jq -c '.services | keys + ["frontend"]' infrastructure/env/services.auto.tfvars.json)" >> "$GITHUB_OUTPUT"
       - id: affected
         if: steps.base.outputs.base != ''
         uses: ./.github/actions/moon-affected
@@ -97,9 +85,9 @@ jobs:
         uses: google-github-actions/get-secretmanager-secrets@bc9c54b29fdffb8a47776820a7d26e77b379d262 # v3.0.0
         with:
           secrets: |-
-            github_provider_token: projects/${{ vars.GCP_ROOT_PROJECT }}/secrets/github_provider_token/versions/latest
-            cloudflare_api_token: projects/${{ vars.GCP_ROOT_PROJECT }}/secrets/cloudflare_api_token/versions/latest
-      - uses: ./.github/actions/terraform-push-commit
+            github_provider_token: projects/${{ vars.GCP_PROJECT_ID }}/secrets/github_provider_token/versions/latest
+            cloudflare_api_token: projects/${{ vars.GCP_PROJECT_ID }}/secrets/cloudflare_api_token/versions/latest
+      - uses: ./.github/actions/terraform-apply
         with:
           terraform_directory: 'infrastructure/root'
           config_directory: 'infrastructure/config/root'
@@ -107,8 +95,6 @@ jobs:
           TF_VAR_github_provider_token: ${{ steps.secrets.outputs.github_provider_token }}
           TF_VAR_cloudflare_api_token: ${{ steps.secrets.outputs.cloudflare_api_token }}
 
-  # Waits on infrastructure-root so any IAM grants or API enablement it applies land first. A status
-  # function in `if:` (`!failure()`) stops a skipped need skipping this job too; a failed one still does.
   infrastructure-staging:
     needs: [changed, infrastructure-root]
     if: ${{ !cancelled() && !failure() && needs.changed.outputs.infrastructure-staging == 'true' }}
@@ -123,24 +109,14 @@ jobs:
         with:
           workload_identity_provider: ${{ vars.WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}
-      - uses: ./.github/actions/terraform-push-commit
+      - uses: ./.github/actions/terraform-apply
         with:
           terraform_directory: 'infrastructure/env'
           config_directory: 'infrastructure/config/staging'
         env:
-          # One client ID, defined in infrastructure/root, serves every environment.
           TF_VAR_google_client_id: ${{ vars.GOOGLE_CLIENT_ID }}
           TF_VAR_ci_service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}
 
-  # Runs on every merge, so every commit on `main` has a commit-SHA artifact in both environments, one
-  # matrix leg each, run in parallel after infrastructure-root and -staging (a skipped one counts as
-  # passing, as it isn't affected). The legs run independently, and smoke and release-please wait for
-  # both.
-  # - backend: an unaffected image is base_sha's re-tagged, with no build and no staging deploy. A
-  #   second binary under cmd/ is built from the same Dockerfile with CMD=<image> and gets a leg here.
-  # - frontend: builds when affected; otherwise it publishes base_sha's folder again under this commit
-  #   (or builds, if that folder has aged out). It deploys either way, so staging shows this commit.
-  #   One folder feeds both buckets and the Worker. Its steps are in the frontend-staging action.
   services:
     name: services-${{ matrix.service }}
     needs: [changed, infrastructure-root, infrastructure-staging]
@@ -148,14 +124,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [backend, frontend]
+        service: ${{ fromJSON(needs.changed.outputs.matrix) }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
       id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      # Signed in once for every step below, including the composite actions.
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
         with:
@@ -164,30 +139,23 @@ jobs:
       - if: matrix.service != 'frontend'
         uses: ./.github/actions/backend-deploy
         with:
-          gcp_project_id: ${{ vars.GCP_PROJECT_PREFIX }}-stag
-          prod_project_id: ${{ vars.GCP_PROJECT_PREFIX }}-prod
+          gcp_project_id: ${{ vars.GCP_PROJECT_ID }}
           gcp_region: ${{ vars.GCP_REGION }}
           image_name: ${{ matrix.service }}
           image_tag: ${{ github.sha }}
-          reuse_from: ${{ needs.changed.outputs[matrix.service] != 'true' && needs.changed.outputs.base_sha || '' }}
+          reuse_from: ${{ needs.changed.outputs.backend != 'true' && needs.changed.outputs.base_sha || '' }}
       - if: matrix.service == 'frontend'
         uses: ./.github/actions/frontend-staging
         with:
           reuse_from: ${{ needs.changed.outputs.frontend != 'true' && needs.changed.outputs.base_sha || '' }}
           google_client_id: ${{ vars.GOOGLE_CLIENT_ID }}
           cloudflare_account_id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          root_project_id: ${{ vars.GCP_ROOT_PROJECT }}
-          gcp_project_id: ${{ vars.GCP_PROJECT_PREFIX }}-stag
-          prod_project_id: ${{ vars.GCP_PROJECT_PREFIX }}-prod
+          gcp_project_id: ${{ vars.GCP_PROJECT_ID }}
           gcp_region: ${{ vars.GCP_REGION }}
-          worker_name: ${{ vars.GCP_PROJECT_PREFIX }}-stag
+          worker_name: ${{ vars.APP_NAME }}-stag
           site_url: ${{ vars.PRODUCTION_URL }}
           site_name: ${{ vars.SITE_NAME }}
 
-  # Skipped when this merge changes nothing deployable: the staging site is then the one the last
-  # smoke test passed. The deployed frontend and backend together, signed out and read-only, against the live
-  # staging site. Covers config.json, CORS, the Worker and routing. Runs once both are live;
-  # release-please waits on it.
   smoke:
     needs: [changed, services]
     if: ${{ !cancelled() && !failure() && needs.services.result == 'success' && needs.changed.outputs.deployable == 'true' }}
@@ -203,10 +171,6 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test
 
-  # Opens or updates the release PR, so it lists this commit. Tagging the release is
-  # push-release.yaml's job, on the release PR's own merge (decision 13). It waits on this commit's
-  # deploy and smoke test: `!failure()` lets a skipped smoke (nothing deployable changed) through,
-  # and `services` must have run and passed, since a skipped publish job is not release-worthy.
   release-please:
     needs: [services, smoke]
     if: ${{ !cancelled() && !failure() && needs.services.result == 'success' }}
@@ -218,7 +182,6 @@ jobs:
       pr_number: ${{ steps.release.outputs.prs_created == 'true' && fromJSON(steps.release.outputs.pr).number || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      # The PAT, so the release PR triggers the PR checks (decision 13).
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
         with:
@@ -228,7 +191,7 @@ jobs:
         uses: google-github-actions/get-secretmanager-secrets@bc9c54b29fdffb8a47776820a7d26e77b379d262 # v3.0.0
         with:
           secrets: |-
-            release_please_token: projects/${{ vars.GCP_ROOT_PROJECT }}/secrets/github_provider_token/versions/latest
+            release_please_token: projects/${{ vars.GCP_PROJECT_ID }}/secrets/github_provider_token/versions/latest
       - id: release
         uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
         with:
@@ -236,7 +199,6 @@ jobs:
           config-file: .github/release-please-config.json
           manifest-file: .github/.release-please-manifest.json
 
-  # The prod plan for the open release PR, so a reviewer sees what merging will apply (decision 16).
   plan-prod:
     needs: release-please
     if: needs.release-please.outputs.pr_number != ''
@@ -252,13 +214,12 @@ jobs:
         with:
           workload_identity_provider: ${{ vars.WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.PLAN_SERVICE_ACCOUNT }}
-      - uses: ./.github/actions/terraform-pull-request
+      - uses: ./.github/actions/terraform-plan
         with:
           terraform_directory: 'infrastructure/env'
           config_directory: 'infrastructure/config/prod'
           github_token: ${{ secrets.GITHUB_TOKEN }}
           pull_request_number: ${{ needs.release-please.outputs.pr_number }}
         env:
-          # Passed as in every prod plan and apply.
           TF_VAR_google_client_id: ${{ vars.GOOGLE_CLIENT_ID }}
-          TF_VAR_ci_service_account: ${{ vars.PROMOTE_SERVICE_ACCOUNT }}
+          TF_VAR_ci_service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}

@@ -8,14 +8,14 @@ argument-hint: <issue number>
 
 The issue to implement: $ARGUMENTS. If that's empty, use the one named in the request.
 
-Rules for the code itself are in the `AGENTS.md` of each area you touch, and CI and PR conventions are in the `steward` skill. This is only the order of work.
+Rules for the code itself are in the root `AGENTS.md` and `docs/decisions/`, and CI and PR conventions are in the `steward` skill. This is only the order of work.
 
 ## 1. Read before touching anything
 
 - Read the issue and its comments. If it has a parent, read that too: it usually holds the order of work (e.g. a chain table of sub-issues) and context the sub-issue leaves out.
 - **Blockers**: everything the issue or its parent says it depends on must be closed. If one is still open, stop and say which.
 - **Already taken**: if an open PR already closes this issue, stop and link it.
-- **Stale issues**: an issue is often written before the change that lands just ahead of it. Where it contradicts the current code or an `AGENTS.md`, follow the code and say so in the PR body. If the contradiction changes what should be built, stop and ask.
+- **Stale issues**: an issue is often written before the change that lands just ahead of it. Where it contradicts the current code, `AGENTS.md` or a decision record, follow the code and say so in the PR body. If the contradiction changes what should be built, stop and ask.
 
 ## 2. Implement
 

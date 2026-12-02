@@ -1,4 +1,3 @@
-// Package firestore implements the repository interfaces against Cloud Firestore.
 package firestore
 
 import (
@@ -14,9 +13,6 @@ import (
 	"github.com/edgorman/webapp-template/services/backend/internal/repository"
 )
 
-// noteDocument is the stored shape of a note. It exists so Firestore's field names live here
-// rather than as a second set of tags on entity.Note. The id is the document key, so it is not
-// stored in the body.
 type noteDocument struct {
 	OwnerID    string    `firestore:"ownerId"`
 	Title      string    `firestore:"title"`
@@ -37,7 +33,6 @@ func noteToDocument(note entity.Note) noteDocument {
 	}
 }
 
-// toEntity rebuilds a note from its stored fields; id is the document key.
 func (d noteDocument) toEntity(id string) entity.Note {
 	return entity.Note{
 		ID:         id,
@@ -58,9 +53,6 @@ func documentToNote(doc *fs.DocumentSnapshot) (entity.Note, error) {
 	return stored.toEntity(doc.Ref.ID), nil
 }
 
-// noteIDPattern admits the ids Create assigns (Firestore's 20-character auto ids) and nothing that
-// could address anything but a single document: no slash, no "." or "..", no "__reserved__" form.
-// An id arrives in a URL, so it is checked before Firestore is asked to parse it as a path.
 var noteIDPattern = regexp.MustCompile(`^[A-Za-z0-9]{1,64}$`)
 
 var _ repository.NoteRepository = (*NoteRepository)(nil)
@@ -70,7 +62,6 @@ type NoteRepository struct {
 	notes  *fs.CollectionRef
 }
 
-// NewNoteRepository returns a repository.NoteRepository backed by the "notes" collection.
 func NewNoteRepository(client *fs.Client) *NoteRepository {
 	return &NoteRepository{client: client, notes: client.Collection("notes")}
 }
@@ -90,16 +81,8 @@ func (r *NoteRepository) Get(ctx context.Context, id string) (entity.Note, error
 	return documentToNote(doc)
 }
 
-// maxNoteListPageSize is the largest page List ever returns, whatever a caller asks for.
 const maxNoteListPageSize = 50
 
-// List runs CanBeReadBy's predicate as a Firestore OR query (public, or the caller's own), so a
-// caller never fetches a note they may not read, and asks for one more than the page holds: its
-// presence is what hasMore reports. Each OR branch needs a composite index with createdAt, which
-// infrastructure/env/firestore.tf declares.
-//
-// Every note is still rechecked with CanBeReadBy, so the query and the entity cannot drift apart
-// unnoticed: a mismatch would cost a short page rather than leak a note.
 func (r *NoteRepository) List(ctx context.Context, uid string, params repository.ListParams) ([]entity.Note, bool, error) {
 	limit := params.Limit
 	if limit <= 0 || limit > maxNoteListPageSize {
@@ -107,6 +90,7 @@ func (r *NoteRepository) List(ctx context.Context, uid string, params repository
 	}
 
 	public := fs.PropertyFilter{Path: "visibility", Operator: "==", Value: string(entity.VisibilityPublic)}
+	// Each branch needs its composite index in infrastructure/env/firestore.tf.
 	query := r.notes.WhereEntity(public)
 	if uid != "" {
 		query = r.notes.WhereEntity(fs.OrFilter{Filters: []fs.EntityFilter{
@@ -158,8 +142,6 @@ func (r *NoteRepository) Create(ctx context.Context, note entity.Note) (entity.N
 	return note, nil
 }
 
-// Update requires the document to still exist, so a note deleted since its caller read it is not
-// silently recreated.
 func (r *NoteRepository) Update(ctx context.Context, note entity.Note) (entity.Note, error) {
 	if err := note.Validate(); err != nil {
 		return entity.Note{}, err
@@ -209,8 +191,6 @@ func (r *NoteRepository) DeleteOwned(ctx context.Context, ownerID string) error 
 	return deleteAll(ctx, r.client, refs)
 }
 
-// deleteAll deletes refs through a BulkWriter and reports the first delete that failed. A
-// BulkWriter's End does not return errors itself, so each job is asked for its result.
 func deleteAll(ctx context.Context, client *fs.Client, refs []*fs.DocumentRef) error {
 	if len(refs) == 0 {
 		return nil

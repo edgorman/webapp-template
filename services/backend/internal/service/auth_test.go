@@ -10,7 +10,6 @@ import (
 	"github.com/edgorman/webapp-template/services/backend/internal/repository"
 )
 
-// authedRequest builds a request carrying both headers a verified call needs.
 func authedRequest(token string) *http.Request {
 	req := httptest.NewRequest(http.MethodGet, "/notes", nil)
 	req.Header.Set(authorizationHeader, bearerPrefix+token)
@@ -67,7 +66,6 @@ func TestRequireAuth_Valid(t *testing.T) {
 	}
 }
 
-// Neither an unnamed nor an unsupported provider is a failed credential, so neither is a 401.
 func TestRequireAuth_MissingProviderHeader(t *testing.T) {
 	handler := requireAuth(fakeVerifier{uid: "user-1"}, func(http.ResponseWriter, *http.Request) {
 		t.Fatal("next handler should not be called without a provider header")
@@ -118,7 +116,6 @@ func TestRequireAuth_MalformedAuthorizationHeader(t *testing.T) {
 	decodeAPIError(t, rec)
 }
 
-// An unconfigured deployment is a 500: the operator is at fault, not the caller.
 func TestRequireAuth_UnconfiguredIsServerError(t *testing.T) {
 	handler := requireAuth(fakeVerifier{err: repository.ErrAuthNotConfigured}, func(http.ResponseWriter, *http.Request) {
 		t.Fatal("next handler should not be called when auth is unconfigured")
@@ -133,7 +130,6 @@ func TestRequireAuth_UnconfiguredIsServerError(t *testing.T) {
 	decodeAPIError(t, rec)
 }
 
-// The identity handlers authorize against must come from the verified token, not the request.
 func TestRequireAuth_CallerComesFromVerifiedToken(t *testing.T) {
 	var got entity.Caller
 	handler := requireAuth(fakeVerifier{uid: "user-1"}, func(_ http.ResponseWriter, r *http.Request) {
@@ -187,8 +183,6 @@ func TestOptionalAuth_ValidCredentialIsUsed(t *testing.T) {
 	}
 }
 
-// A credential that is present but invalid is rejected, not silently downgraded to anonymous -
-// supplying a bad token is different from supplying none.
 func TestOptionalAuth_InvalidCredentialIsRejected(t *testing.T) {
 	handler := optionalAuth(fakeVerifier{err: errors.New("bad token")}, func(http.ResponseWriter, *http.Request) {
 		t.Fatal("next handler should not be called for an invalid credential")

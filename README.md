@@ -11,7 +11,7 @@
 
 A GitHub template for a small, cloud-deployed full-stack web app: a trunk-based monorepo with CI/CD and infrastructure-as-code already wired up, and services stripped down to sign-in, profiles and one example resource (`notes`) to copy or delete.
 
-**Starting a new project?** Click **Use this template**, then follow [`docs/new-repo.md`](docs/new-repo.md). Until its one manual bootstrap step, a new repository runs only the PR checks: every deploy job skips itself.
+**Starting a new project?** Click **Use this template**, then follow the bootstrap in [`docs/decisions/0007-infrastructure.md`](docs/decisions/0007-infrastructure.md). Until then, a new repository runs only the PR checks.
 
 ## What's in here
 
@@ -22,13 +22,13 @@ A GitHub template for a small, cloud-deployed full-stack web app: a trunk-based 
 | `packages/api` | OpenAPI API contract; `moon run packages/api:generate` writes the Go server code and the TypeScript types |
 | `infrastructure` | Terraform for the shared root, staging and prod environments (GCP, Cloudflare, GitHub) |
 | `.github` | Workflows and composite actions: PR checks, staging deploy on merge, release PR and promotion to prod |
-| `docs/decisions` | Why things are the way they are, one decision per file |
+| `docs/decisions` | Why things are the way they are |
 
 Every merge to `main` deploys to staging; production releases are cut by merging release-please's release PR. Nothing is ever applied or deployed by hand.
 
 ## Developing with moon
 
-New here? [`docs/start-here.md`](docs/start-here.md) goes from a fresh clone to an open pull request, with no GCP access needed.
+Rules and local setup are in [`AGENTS.md`](AGENTS.md).
 
 [moon](https://moonrepo.dev) runs every task, and [proto](https://moonrepo.dev/proto) pins the toolchain (`.prototools`: Go, Node, npm, Terraform, moon itself).
 

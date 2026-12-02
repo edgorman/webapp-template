@@ -5,13 +5,8 @@ import (
 	"strings"
 )
 
-// usernameSeparator joins the three words of a generated name. It is not itself a letter or digit,
-// so SetUsername's pattern has to admit it too.
 const usernameSeparator = "-"
 
-// The three pools a generated username is drawn from: two descriptive words followed by an animal,
-// giving names like "sly-dancing-monkey". Every word is lowercase ASCII and at most nine characters,
-// so any combination is at most 29 characters and satisfies SetUsername - TestNewUsername pins both.
 var (
 	usernameAdjectives = []string{
 		"amber", "bold", "brave", "breezy", "calm", "cheery", "chirpy", "clever",
@@ -52,13 +47,6 @@ var (
 	}
 )
 
-// NewUsername returns a random three-word username, e.g. "sly-dancing-monkey". It is what every
-// profile is named at sign-up, since callers are not asked to pick a name for themselves.
-//
-// The pools multiply out to hundreds of thousands of names, which makes a collision unlikely rather
-// than impossible - so a caller assigning one draws again on repository.ErrUsernameTaken instead of
-// trusting a single draw. Checking a name for availability first would be both slower and racy, as
-// only the write itself can claim it.
 func NewUsername() string {
 	return strings.Join([]string{
 		usernameAdjectives[rand.IntN(len(usernameAdjectives))],

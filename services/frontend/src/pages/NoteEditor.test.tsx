@@ -14,7 +14,6 @@ const profile: CurrentUser = {
   updatedAt: '2026-01-01T00:00:00Z',
 }
 
-// The editor navigates to the saved note, so the test renders that route too.
 function Routed() {
   return (
     <Routes>
@@ -60,7 +59,6 @@ describe('NoteEditor', () => {
     expect(updateNote).toHaveBeenCalledWith('note1', { title: 'New', body: 'Body', visibility: 'public' })
   })
 
-  // A public note owned by someone else loads fine, so ownership needs its own check.
   it('refuses to edit somebody else\'s note', async () => {
     const getNote = vi.fn().mockResolvedValue(note({ authorUsername: 'someone-else' }))
     renderWithApp(<Routed />, {

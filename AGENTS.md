@@ -1,88 +1,66 @@
 # AGENTS.md
 
-Repo-wide rules for Claude Code, other coding agents and contributors. Each area has its own `AGENTS.md`, loaded when working on files under it:
+Rules for coding agents and contributors. The reasons behind them are in [`docs/decisions/`](docs/decisions):
 
-- `packages/api/AGENTS.md` - the wire contract: the OpenAPI spec and its generators.
-- `services/backend/AGENTS.md` - access control, adding a resource, rate limiting, the image.
-- `infrastructure/AGENTS.md` - GCP projects, IAM/WIF, artifact stores and retention, monitoring.
-- `.github/AGENTS.md` - moon, CI/CD, versioning, deploys, releases, rollback.
+1. [Repository and toolchain](docs/decisions/0001-repository-and-toolchain.md)
+2. [The API contract](docs/decisions/0002-api-contract.md)
+3. [The backend](docs/decisions/0003-backend.md)
+4. [The frontend](docs/decisions/0004-frontend.md)
+5. [Pull request checks](docs/decisions/0005-ci.md)
+6. [Releases and deploys](docs/decisions/0006-releases-and-deploys.md)
+7. [Infrastructure](docs/decisions/0007-infrastructure.md)
 
-Rules are short; the reasoning behind each is a decision record in [`docs/decisions/`](docs/decisions/README.md). New to the repository? Start with [`docs/start-here.md`](docs/start-here.md). Made a new repository from this template? Follow [`docs/new-repo.md`](docs/new-repo.md).
+Claude Code loads this file through its `agents-md` plugin, but only while the repository has no `CLAUDE.md`.
 
-Claude Code reads these files through its built-in [`agents-md`](https://github.com/anthropics/claude-code/tree/main/mods/agents-md) plugin, which loads `AGENTS.md` where it would load `CLAUDE.md`, but only while the project has no `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md`.
+## Structure
 
-## Repository Structure
-
-A trunk-based monorepo: a static frontend, containerized backend services, Terraform and repository governance in one place.
-
-- `infrastructure/` - Terraform. `env` is applied per environment with `config/staging` and `config/prod`; `root` holds shared, bootstrapped resources.
-- `services/backend/` - Go API for Cloud Run: sign-in, profiles and an example `notes` resource to copy. A second binary goes under `cmd/`, as its own moon project, image and service.
-- `services/frontend/` - Vite/React app on Cloudflare Workers (static assets).
-- `packages/api/` - the OpenAPI contract both services generate from.
-- `.github/` - workflows, composite actions (`actions/`), and `settings.yml` (repository settings and branch protection, applied by the Probot Settings app).
-- `docs/` - [`start-here.md`](docs/start-here.md) and the decision records.
-
-Each language's manifest lives in the directory that owns its code; the root declares none. Shared Go code gets a second module (`packages/go`) ([1](docs/decisions/0001-manifests-live-with-their-code.md)). Neither service has a Makefile: CI runs through moon, and locally you call each language's own tooling.
+| Path | What it holds |
+| --- | --- |
+| `services/backend` | Go API on Cloud Run: `cmd/`, `internal/{entity,repository,service}` |
+| `services/frontend` | Vite/React app on a Cloudflare Worker with static assets |
+| `packages/api` | `openapi.yaml`, the contract both services generate from |
+| `infrastructure` | Terraform: `root` once per app, `env` once per environment, `config/` per root |
+| `.github` | Workflows, composite actions, `settings.yml` (branch protection) |
+| `docs/decisions` | The decision records |
 
 ## Commands
 
-What to run before pushing, mirroring `pull-request.yaml`:
+```sh
+proto install                                   # pinned toolchain
+moon ci --base origin/main                      # what CI runs on this branch
+moon run packages/api:generate                  # after editing openapi.yaml
 
-```text
-# Backend (services/backend)
-go test ./... && go vet ./... && gofmt -l .
-
-# Frontend (services/frontend)
-npm test && npm run lint && npm run build
-
-# API contract (packages/api) - commit the regenerated internal/api and src/gen alongside openapi.yaml
-moon run packages/api:generate
-
-# Infrastructure
-terraform fmt -check -recursive infrastructure
-
-# CI parity (repo root)
-moon ci --base origin/main                               # everything affected vs origin/main
-moon run services/backend:test services/frontend:lint    # specific targets
-MOON_BASE=origin/main moon query affected                # what CI's `changed` job sees (no --base flag)
+# Local run (Firestore emulator on 127.0.0.1:8081; token "dev" signs in)
+gcloud emulators firestore start --host-port=127.0.0.1:8081
+CORS_ALLOWED_ORIGIN=http://localhost:5173 moon run services/backend:dev-local
+VITE_BACKEND_URL=http://localhost:8080 moon run services/frontend:dev
 ```
 
-Locally, `proto install && moon ci --base origin/main` is the whole setup. In a Claude Code cloud session, `.claude/hooks/session-start.sh` installs the pinned toolchain and exports `MOON_PLUGINS_USE_URL_DIST` and `MOON_TOOLCHAIN_FORCE_GLOBALS`, since `ghcr.io` and `dl.google.com` aren't allowlisted. Everything then runs except `infra-root:validate`/`infra-env:validate` (`terraform init` needs `registry.terraform.io`) and `services/backend:image` (no Docker daemon); `moon setup` and `proto install` don't work there and aren't needed.
+Without `moon`: `go test ./... && go vet ./... && gofmt -l .` in `services/backend`, `npm test && npm run lint && npm run build` in `services/frontend`, `terraform fmt -check -recursive infrastructure`.
 
-## Claude Code plugins
-
-`.claude/settings.json` enables these plugins for every Claude Code session here, so expect their defaults in Claude-authored changes:
-
-- `ponytail` - a minimal-code style: the smallest change that works, no speculative abstractions.
-- `code-simplifier` - a cleanup pass over changed code.
-- `feature-dev` - guided feature development agents (explore, architect, review).
-- `google-cloud-developer` - Google Cloud docs lookup and `gcloud` guardrails.
-
-Locally Claude Code offers to install them when you trust the folder. A cloud session installs them through `.claude/hooks/install-plugins.sh` in the background, so they apply from the next start, resume or `/reload-plugins`.
-
-Two project skills in `.claude/skills/` cover issue to merged PR: `implement-issue` (e.g. `/implement-issue 194`) and `steward` (drive the PR to green).
+In a Claude Code cloud session, `.claude/hooks/session-start.sh` installs the toolchain. `infra-*:validate` (no Terraform registry) and `services/backend:image` (no Docker) can't run there.
 
 ## Rules
 
-- **Never run apply/deploy by hand.** `terraform apply`, `gcloud run deploy`, `wrangler` and the like go through the workflows (`.github/AGENTS.md`); `.claude/settings.json` denies them to Claude Code.
-- **Never hand-edit `services/backend/internal/api` or `services/frontend/src/gen`.** Change `packages/api/openapi.yaml`, run `moon run packages/api:generate`, commit both (`packages/api/AGENTS.md`).
-- **`openapi.yaml` is the only place a route or wire shape is declared** (`packages/api/AGENTS.md`).
-- **No hand-written wire types.** No `export interface` in `api.ts`, no `json:"..."` tags in `internal/service`; CI enforces both (`packages/api/AGENTS.md`).
-- **Every new resource or action needs a line in the access policy table** (`services/backend/internal/entity/access.go`); an undeclared pair is refused (`services/backend/AGENTS.md`).
-- **Images and bundles are never rebuilt for production.** Prod deploys the commit-SHA artifact already in its own store (`.github/AGENTS.md`).
-- **Never add a manifest at the repository root** (Repository Structure above). `CHANGELOG.md`, which release-please maintains, is not one.
-- **Never add a `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` anywhere.** One such file makes Claude Code ignore every `AGENTS.md`; put instructions in the `AGENTS.md` of the directory they apply to.
-- **Reasoning goes in a decision record, not an `AGENTS.md` or a comment.** Add a rule as a bullet linking to its record; edit a record in place when its decision changes ([`docs/decisions/`](docs/decisions/README.md)). A comment in a workflow, action or `moon.yml` states the constraint in a line or two and cites the record; it never narrates history or repeats another file's explanation.
+- Never apply or deploy by hand (`terraform apply`, `gcloud run deploy`, `wrangler`). The workflows do it, and `.claude/settings.json` denies them. The one exception is the root bootstrap ([7](docs/decisions/0007-infrastructure.md)).
+- Declare routes and wire shapes only in `packages/api/openapi.yaml`. Never hand-edit `services/backend/internal/api` or `services/frontend/src/gen`; regenerate them and commit them with the spec ([2](docs/decisions/0002-api-contract.md)).
+- Write no wire types by hand: no `export interface` in `api.ts`, and no `json:"..."` tags in `internal/service`.
+- Keep wire changes additive unless the pull request is marked breaking ([2](docs/decisions/0002-api-contract.md)).
+- Give every new resource and action a line in `services/backend/internal/entity/access.go` ([3](docs/decisions/0003-backend.md)).
+- Never rebuild for production; promote the commit's artifact ([6](docs/decisions/0006-releases-and-deploys.md)).
+- Keep manifests with their code, never at the repository root ([1](docs/decisions/0001-repository-and-toolchain.md)).
+- Never add a `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md`. Any one of them makes Claude Code ignore this file.
+- Comments state only what the code can't, in a line, and cite a record where one applies. A new decision gets a short record, and a changed decision is edited in its record.
 
-## Commit Message Convention
+## Pull requests
 
-Every PR title must be a [Conventional Commit](https://www.conventionalcommits.org/en/v1.0.0/) subject, `type(scope)?: description` (e.g. `feat(backend): paginate GET /notes`), and the `pr-title` check enforces it. PRs are squash-merged with the title as the commit subject, and release-please parses that subject ([13](docs/decisions/0013-releases-from-release-please.md)):
+- Every PR title is a [Conventional Commit](https://www.conventionalcommits.org/en/v1.0.0/) subject, `type(scope)?: description`. `pr-title` enforces it, and the squash-merged subject drives release-please:
+  - `feat` bumps minor.
+  - `fix`, `perf`, `revert`, `build`, `chore`, `ci`, `docs` and `refactor` bump patch.
+  - `style` and `test` don't release on their own.
+  - `!` or a `BREAKING CHANGE:` footer bumps major.
 
-- `feat:` - a new capability; bumps minor.
-- `fix:` - a bug fix; bumps patch.
-- `perf`, `revert` - bump patch.
-- `build`, `chore`, `ci`, `docs`, `refactor` - bump patch, so Renovate's `build(deps):` bumps and infrastructure `chore:` changes reach production in the next release.
-- `style`, `test` - do not call for a release on their own; they ship with the next one.
-- `!` after the type or scope, or a `BREAKING CHANGE:` footer in the PR body - bumps major.
+## Claude Code
 
-This applies to PRs Claude Code opens too.
+- `.claude/settings.json` enables the `ponytail`, `code-simplifier`, `feature-dev` and `google-cloud-developer` plugins.
+- `.claude/skills/` has `implement-issue` (an issue to an open PR) and `steward` (a PR to green).

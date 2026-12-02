@@ -8,8 +8,6 @@ import { formatDate, snippetFrom } from '../lib/format'
 type State =
   | { phase: 'unconfigured' }
   | { phase: 'loading' }
-  // The backend answers a private note the caller cannot read the same way it answers a missing
-  // one, so there is no separate forbidden state here to render.
   | { phase: 'not-found' }
   | { phase: 'error'; message: string }
   | { phase: 'ready'; note: NoteType }

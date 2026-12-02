@@ -16,25 +16,21 @@ terraform {
     }
   }
 
-  # Set with -backend-config; the Makefile's `init` target covers the first apply.
   backend "gcs" {
     bucket = ""
   }
 }
 
 provider "google" {
-  project = var.gcp_provider_project_id
-  region  = var.gcp_provider_region
-  zone    = var.gcp_provider_zone
+  project = var.gcp_project_id
+  region  = var.gcp_region
 }
 
-# Writes the Actions variables in github_cicd.tf. Repository settings are in .github/settings.yml.
 provider "github" {
   owner = var.github_repository_owner
   token = var.github_provider_token
 }
 
-# Manages the frontend Workers and their custom domains; wrangler uploads versions separately.
 provider "cloudflare" {
   api_token = var.cloudflare_api_token
 }

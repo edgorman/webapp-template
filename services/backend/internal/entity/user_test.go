@@ -16,7 +16,6 @@ func TestUser_SetBio(t *testing.T) {
 		t.Errorf("Bio = %q, want %q", user.Bio, "hello")
 	}
 
-	// An empty bio is allowed; it is an optional field.
 	if err := user.SetBio(""); err != nil {
 		t.Errorf("SetBio(\"\") = %v, want no error", err)
 	}
@@ -79,7 +78,6 @@ func TestUser_SetUsername(t *testing.T) {
 	}
 }
 
-// Uniqueness is enforced on the folded form, so two names differing only in case are one name.
 func TestUser_UsernameKey(t *testing.T) {
 	if got := (User{Username: "SlyMonkey"}).UsernameKey(); got != "slymonkey" {
 		t.Errorf("UsernameKey = %q, want %q", got, "slymonkey")
@@ -97,20 +95,15 @@ func TestUser_Validate(t *testing.T) {
 		t.Error("Validate with an overlong bio = nil, want an error")
 	}
 
-	// Every profile is looked up by username, so one without a name is not storable.
 	if err := (User{ID: "u1"}).Validate(); err == nil {
 		t.Error("Validate with no username = nil, want an error")
 	}
 
-	// Profiles are keyed by id, so one without an id has nowhere to be written.
 	if err := (User{Username: "sly-dancing-monkey"}).Validate(); err == nil {
 		t.Error("Validate with no id = nil, want an error")
 	}
 }
 
-// The repository stores what Normalized returns, so a value that only differs by surrounding space
-// must come back trimmed rather than merely being accepted - a raw " alice " would be reserved
-// under a key no lookup could match.
 func TestUser_Normalized(t *testing.T) {
 	got, err := (User{ID: "u1", Username: "  Sly-Dancing-Monkey  ", Bio: "  hi  "}).Normalized()
 	if err != nil {
@@ -131,7 +124,6 @@ func TestUser_Normalized(t *testing.T) {
 	}
 }
 
-// A profile is public to read and nobody's to write but its own account's.
 func TestUser_Permission(t *testing.T) {
 	user := User{ID: "user-1", Username: "calm-smiling-kestrel"}
 

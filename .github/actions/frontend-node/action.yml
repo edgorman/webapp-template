@@ -4,7 +4,6 @@ description: 'Sets up the Node version pinned in .prototools, with the frontend'
 runs:
   using: "composite"
   steps:
-    # .prototools is the one place tool versions are pinned (see .github/AGENTS.md).
     - id: node-version
       name: Read the Node version
       shell: bash

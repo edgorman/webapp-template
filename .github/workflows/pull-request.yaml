@@ -9,8 +9,6 @@ permissions:
   contents: read
 
 env:
-  # The targets each required check hands to `moon ci`. `changed` reads the same variables to decide
-  # whether to run the check, so the two can't drift apart. `:name` means that task in any project.
   LINT_CHECK_TARGETS: ':format :lint :vet :typecheck :build :validate root:wire-types root:projects-covered root:go-version-sync root:decision-links root:markdown-lint'
   TEST_TARGETS: ':test services/backend:image'
   API_DRIFT_TARGETS: 'packages/api:drift'
@@ -20,11 +18,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # moon decides what a diff reaches (decision 8): `moon query affected` lists the tasks whose inputs
-  # changed, and every job below gates on that list. Only moon, and not the toolchain it would run
-  # tasks with, is installed here (the moon-affected action), which keeps this job to a few seconds.
-  # The deploy-{root,staging,prod}:plan markers list a plan's own action and workflow
-  # file, so a change to push-commit.yaml or an apply-only action plans nothing.
   changed:
     runs-on: ubuntu-latest
     outputs:
@@ -36,7 +29,6 @@ jobs:
       infrastructure-staging: ${{ fromJSON(steps.affected.outputs.affected).staging }}
       infrastructure-prod: ${{ fromJSON(steps.affected.outputs.affected).prod }}
     steps:
-      # moon needs full history to resolve the merge base.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
@@ -53,15 +45,6 @@ jobs:
             staging=deploy-staging:plan
             prod=deploy-prod:plan
 
-  # The three `moon ci` checks, one job each (a matrix leg skipped at job level would report an
-  # unexpanded name). `required` below is what branch protection requires. `:taskId` (no project prefix) is moon's "run in
-  # every project that has this task" scope (https://moonrepo.dev/docs/concepts/target); a project
-  # without a given task is silently skipped. The targets are the workflow-level `env` above.
-  # - lint-check: every lint/format/build task. `:format`/`:validate` reach infra-root/infra-env's
-  #   inherited `terraform fmt -check` and `terraform validate` (.moon/tasks/terraform.yml);
-  #   `:validate` is `runInCI: 'only'`, so this is the one place it runs at all.
-  # - test: every test, plus the backend image.
-  # - api-drift: packages/api:drift, both generators re-run and diffed.
   lint-check:
     needs: changed
     if: needs.changed.outputs.lint-check == 'true'
@@ -92,10 +75,6 @@ jobs:
       - uses: ./.github/actions/setup-moon
         with:
           auto-install: true
-      # internal/repository/firestore's emulator tests skip unless FIRESTORE_EMULATOR_HOST is set.
-      # The emulator jar is the one `gcloud emulators firestore` runs, fetched directly (checksum
-      # from firebase-tools' downloadableEmulatorInfo.json). It needs Java 21, which the runner
-      # ships beside its default.
       - name: Start the Firestore emulator
         if: needs.changed.outputs.test-emulator == 'true'
         shell: bash
@@ -132,7 +111,6 @@ jobs:
 
   infrastructure-root:
     needs: changed
-    # Skipped until root's bootstrap writes the repository variables (docs/new-repo.md).
     if: needs.changed.outputs.infrastructure-root == 'true' && vars.WORKLOAD_IDENTITY_PROVIDER != ''
     runs-on: ubuntu-latest
     permissions:
@@ -146,10 +124,7 @@ jobs:
         with:
           workload_identity_provider: ${{ vars.WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.PLAN_SERVICE_ACCOUNT }}
-      # The plan identity reads no secret (decision 21). The plan is made without refreshing, against
-      # placeholder tokens: 40 characters for Cloudflare (the provider validates the token's shape)
-      # and an empty one for GitHub (the provider's owner lookup is anonymous).
-      - uses: ./.github/actions/terraform-pull-request
+      - uses: ./.github/actions/terraform-plan
         with:
           terraform_directory: 'infrastructure/root'
           config_directory: 'infrastructure/config/root'
@@ -158,8 +133,6 @@ jobs:
           TF_VAR_github_provider_token: ''
           TF_VAR_cloudflare_api_token: plan-only-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 
-  # infrastructure/env/** is shared, so a change to it plans against both environments (infra-env is
-  # an input of the staging and prod plan markers).
   infrastructure-staging:
     needs: changed
     if: needs.changed.outputs.infrastructure-staging == 'true' && vars.WORKLOAD_IDENTITY_PROVIDER != ''
@@ -175,13 +148,12 @@ jobs:
         with:
           workload_identity_provider: ${{ vars.WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.PLAN_SERVICE_ACCOUNT }}
-      - uses: ./.github/actions/terraform-pull-request
+      - uses: ./.github/actions/terraform-plan
         with:
           terraform_directory: 'infrastructure/env'
           config_directory: 'infrastructure/config/staging'
           github_token: ${{ secrets.GITHUB_TOKEN }}
         env:
-          # One client ID, defined in infrastructure/root, serves every environment.
           TF_VAR_google_client_id: ${{ vars.GOOGLE_CLIENT_ID }}
           TF_VAR_ci_service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}
 
@@ -200,21 +172,15 @@ jobs:
         with:
           workload_identity_provider: ${{ vars.WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.PLAN_SERVICE_ACCOUNT }}
-      - uses: ./.github/actions/terraform-pull-request
+      - uses: ./.github/actions/terraform-plan
         with:
           terraform_directory: 'infrastructure/env'
           config_directory: 'infrastructure/config/prod'
           github_token: ${{ secrets.GITHUB_TOKEN }}
         env:
-          # One client ID, defined in infrastructure/root, serves every environment.
           TF_VAR_google_client_id: ${{ vars.GOOGLE_CLIENT_ID }}
-          TF_VAR_ci_service_account: ${{ vars.PROMOTE_SERVICE_ACCOUNT }}
+          TF_VAR_ci_service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}
 
-
-  # The one check this workflow requires (.github/settings.yml). The jobs above are skipped when a
-  # change doesn't reach them, which differs between a normal PR and a release PR, so requiring each
-  # by name would list skipped checks as required. This job always runs and fails only when a job
-  # that did run failed or was cancelled; a skipped job passes, as branch protection counts it.
   required:
     needs: [changed, lint-check, test, api-drift, infrastructure-root, infrastructure-staging, infrastructure-prod]
     if: always()

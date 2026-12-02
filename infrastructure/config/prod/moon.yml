@@ -1,20 +1,15 @@
 $schema: '../../../.moon/cache/schemas/project.json'
-# The dependency on deploy-root is apply ordering, not a build edge, modelled so `moon
-# project-graph` reads right; prod applies in promote-release.yaml, never on a bare merge.
 dependsOn: ['infra-env', 'deploy-root']
 tags: ['deployment']
 
 tasks:
-  # Marker for pull-request.yaml's plan job: 'inputs' define what reaches this
-  # environment's PR plan. Only the plan's own action and workflow are listed.
   plan:
     command: 'noop'
     inputs:
       - 'terraform.tfbackend'
       - 'terraform.tfvars'
       - 'project://infra-env'
-      - '/.github/actions/terraform-pull-request/**/*'
+      - '/.github/actions/terraform-plan/**/*'
       - '/.github/workflows/pull-request.yaml'
     options:
-      # Never runInCI: false (decision 7).
       cache: false

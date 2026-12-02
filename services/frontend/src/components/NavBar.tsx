@@ -30,7 +30,6 @@ const UserIcon = () => (
   </svg>
 )
 
-/** Sticky top bar: brand, theme toggle, and an account button that opens AccountPanel. */
 export function NavBar() {
   const { user, profile, theme, toggleTheme, config } = useApp()
   const [accountOpen, setAccountOpen] = useState(false)

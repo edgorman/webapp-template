@@ -15,18 +15,10 @@ import (
 	"github.com/edgorman/webapp-template/services/backend/internal/repository"
 )
 
-// These tests run the adapters against the Firestore emulator, so the queries, transactions and
-// collection-group reads are exercised by Firestore itself rather than by a fake's idea of it. They
-// skip when FIRESTORE_EMULATOR_HOST is unset, which keeps `go test ./...` passing without one; CI
-// starts one (see the `test` job in .github/workflows/pull-request.yaml). The emulator does not
-// enforce composite indexes, so a missing index is still only caught in staging.
-
-// newClient connects to the emulator under a project of the test's own: the emulator keeps each
-// project's data apart, so no test sees another's documents and none needs cleaning up after.
 func newClient(t *testing.T) *fs.Client {
 	t.Helper()
 	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
-		t.Skip("FIRESTORE_EMULATOR_HOST is unset; see services/backend/README.md to run these")
+		t.Skip("FIRESTORE_EMULATOR_HOST is unset; see AGENTS.md to run these")
 	}
 	client, err := fs.NewClient(context.Background(), fmt.Sprintf("test-%d", time.Now().UnixNano()))
 	if err != nil {
@@ -86,7 +78,6 @@ func TestEmulatorNote_CreateGetUpdateDelete(t *testing.T) {
 	if err := notes.Delete(ctx, created.ID); !errors.Is(err, repository.ErrNotFound) {
 		t.Errorf("repeated Delete = %v, want ErrNotFound", err)
 	}
-	// Updating a note deleted since it was read must not recreate it.
 	if _, err := notes.Update(ctx, got); !errors.Is(err, repository.ErrNotFound) {
 		t.Errorf("Update after Delete = %v, want ErrNotFound", err)
 	}
@@ -151,7 +142,6 @@ func TestEmulatorUser(t *testing.T) {
 		t.Fatalf("GetByUsername = %+v, %v; want ann", got, err)
 	}
 
-	// A rename releases the old name for anybody to claim.
 	if _, err := users.Put(ctx, entity.User{ID: "ann", Username: "annie", Bio: "hi"}); err != nil {
 		t.Fatalf("Put: %v", err)
 	}

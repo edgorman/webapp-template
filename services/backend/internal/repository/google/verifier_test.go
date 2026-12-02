@@ -8,8 +8,6 @@ import (
 	"github.com/edgorman/webapp-template/services/backend/internal/repository"
 )
 
-// An unset client ID is reported distinctly so the service can answer 500 (an operator problem)
-// rather than 401, and so no token is ever accepted by a deployment that cannot check its audience.
 func TestTokenVerifier_UnconfiguredClientID(t *testing.T) {
 	caller, err := NewTokenVerifier("").Verify(context.Background(), "any-token")
 
@@ -21,10 +19,6 @@ func TestTokenVerifier_UnconfiguredClientID(t *testing.T) {
 	}
 }
 
-// Google has minted email_verified both as a JSON boolean and as the string "true" over the years,
-// and anything else at all means the address was not verified. Anything keyed on a verified
-// address would, if this read wrongly in the permissive direction, hand access to an account that
-// merely claimed one.
 func TestEmailVerified(t *testing.T) {
 	for _, tt := range []struct {
 		name  string

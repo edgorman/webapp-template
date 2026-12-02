@@ -24,17 +24,12 @@ func noteRequestBody(t *testing.T, body *api.NoteRequest) *bytes.Reader {
 	return bytes.NewReader(encoded)
 }
 
-// notePathRequest addresses a note the way its route does, by id.
 func notePathRequest(method, id string, body io.Reader) *http.Request {
 	req := httptest.NewRequest(method, "/notes/"+id, body)
 	req.SetPathValue("id", id)
 	return req
 }
 
-// wireNote and wireNotePage are what a response body actually carries, spelled out here rather
-// than decoded into api.Note: reusing the production type would hide the wire, since both sides
-// would move together and a field leaving the body would assert nothing. Declared separately, a
-// rename fails here.
 type wireNote struct {
 	ID             string `json:"id"`
 	AuthorUsername string `json:"authorUsername"`
@@ -75,7 +70,6 @@ func assertStatus(t *testing.T, rec *httptest.ResponseRecorder, want int) {
 	}
 }
 
-// seededNotes is one public and one private note per owner, a minute apart, oldest first.
 func seededNotes() *fakeNoteRepository {
 	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	notes := newFakeNoteRepository()
@@ -132,7 +126,6 @@ func TestListNotes_Paginates(t *testing.T) {
 	}
 }
 
-// An empty page is an empty array with hasMore false on the wire, not null and not absent.
 func TestListNotes_EmptyWireBody(t *testing.T) {
 	rec := httptest.NewRecorder()
 	routed(newTestService(nil, nil)).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/notes", nil))
@@ -150,7 +143,6 @@ func TestListNotes_RejectsMalformedParams(t *testing.T) {
 	}
 }
 
-// Authors are resolved per distinct owner, not per note, so one author's feed costs one lookup.
 func TestListNotes_ResolvesEachAuthorOnce(t *testing.T) {
 	notes := newFakeNoteRepository()
 	for _, id := range []string{"n1", "n2", "n3"} {
@@ -189,8 +181,6 @@ func TestGetNote_WireBody(t *testing.T) {
 	assertJSONBody(t, rec, want)
 }
 
-// A note the caller may not read answers exactly as a missing one does, for every action, so a
-// refusal never confirms that a private note exists.
 func TestNoteRoutes_UnreadableIsNotFound(t *testing.T) {
 	s := newTestService(seededNotes(), nil)
 	body := func() io.Reader {
@@ -218,8 +208,6 @@ func TestNoteRoutes_UnreadableIsNotFound(t *testing.T) {
 	}
 }
 
-// Writing a public note is still the owner's alone, and once the note is visible a refusal is an
-// honest 403.
 func TestNoteRoutes_WritesAreTheOwnersAlone(t *testing.T) {
 	notes := seededNotes()
 	s := newTestService(notes, nil)
@@ -270,7 +258,6 @@ func TestCreateNote_RejectsInvalidFields(t *testing.T) {
 	}
 }
 
-// The request is applied to the stored note, so the id, owner and createdAt survive an edit.
 func TestUpdateNote_KeepsServerSetFields(t *testing.T) {
 	notes := seededNotes()
 	before, _ := notes.Get(t.Context(), "annpublic")

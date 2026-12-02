@@ -1,5 +1,5 @@
 name: 'Frontend Fetch'
-description: 'Downloads a previously-published commit-SHA folder out of an environment''s frontend bucket into a local directory'
+description: 'Downloads a previously-published commit-SHA folder out of the frontend bucket into a local directory'
 
 inputs:
   gcp_project_id:
@@ -16,10 +16,6 @@ inputs:
 runs:
   using: "composite"
   steps:
-    # gcloud storage rsync treats a bucket prefix with no matching objects as an empty source
-    # rather than an error, so a missing or not-yet-published folder would otherwise sync zero
-    # files and leave frontend-deploy to push an empty dist/ straight over the live site. Failing
-    # loudly here turns that into a failed job instead of a silent wipe.
     - name: Fetch Static Files
       shell: bash
       run: |

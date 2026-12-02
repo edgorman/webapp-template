@@ -11,8 +11,6 @@ import (
 	"github.com/edgorman/webapp-template/services/backend/internal/repository"
 )
 
-// The contract must be a valid OpenAPI document, which is what the generators and the typed client
-// assume: this is the spec's linter.
 func TestSpec_IsValid(t *testing.T) {
 	spec, err := api.GetSwagger()
 	if err != nil {
@@ -23,9 +21,6 @@ func TestSpec_IsValid(t *testing.T) {
 	}
 }
 
-// Which routes need a caller is read from each operation's `security` in the spec, so this pins the
-// reading against the routes the API actually has: a write that lost its `security` would become
-// reachable anonymously.
 func TestRouteAuthModes(t *testing.T) {
 	modes, err := routeAuthModes()
 	if err != nil {
@@ -55,9 +50,6 @@ func TestRouteAuthModes(t *testing.T) {
 	}
 }
 
-// The auth modes read from the spec must actually be applied by the handler: a write refused
-// without a credential, a read admitting an anonymous caller but refusing a bad credential, and
-// the debug routes never looking at one.
 func TestHandler_AppliesEachRoutesAuthMode(t *testing.T) {
 	status := func(verifier repository.TokenVerifier, method, path string, signedIn bool) int {
 		s := New(Config{Logger: slog.New(slog.DiscardHandler)}, newFakeNoteRepository(), newFakeUserRepository(), verifier)

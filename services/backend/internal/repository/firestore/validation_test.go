@@ -9,9 +9,6 @@ import (
 	"github.com/edgorman/webapp-template/services/backend/internal/repository"
 )
 
-// Each repository is built with a nil collection, which panics on any Firestore call. Returning a
-// clean validation error instead therefore proves the write was refused before the datastore was
-// touched, rather than merely that it was refused.
 func TestRepositoriesRejectInvalidEntitiesBeforeWriting(t *testing.T) {
 	ctx := context.Background()
 
@@ -63,8 +60,6 @@ func assertValidationError(t *testing.T, err error) {
 	}
 }
 
-// A malformed id is a miss rather than a path Firestore is asked to parse, which it would answer
-// by panicking rather than erroring.
 func TestNoteRepositoryRefusesUnaddressableIDs(t *testing.T) {
 	ctx := context.Background()
 	notes := &NoteRepository{}

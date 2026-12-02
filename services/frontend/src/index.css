@@ -111,7 +111,6 @@ a {
   background: var(--color-divider);
 }
 
-/* — buttons — */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -177,7 +176,6 @@ a {
   text-align: left;
 }
 
-/* — forms — */
 .field {
   margin-bottom: var(--space-4);
 }
@@ -207,10 +205,6 @@ a {
   outline-offset: 0;
 }
 .seg {
-  /* Block-level (not inline-flex): each segmented group needs to sit on its own line, and an
-     inline-level box lets two adjacent .seg elements be laid out on the same line with no wrap
-     point between them, which is what crammed the visibility and mode controls together on
-     narrow screens. */
   display: flex;
   width: fit-content;
   overflow: hidden;
@@ -247,7 +241,6 @@ a {
   outline-offset: -2px;
 }
 
-/* — tags — */
 .tag {
   display: inline-flex;
   align-items: center;
@@ -261,7 +254,6 @@ a {
   color: var(--color-accent);
 }
 
-/* — navigation — */
 .nav {
   display: flex;
   align-items: center;
@@ -311,7 +303,6 @@ a {
   background: var(--color-accent-200);
 }
 
-/* — account panel — */
 .panel-backdrop {
   position: fixed;
   inset: 0;
@@ -367,9 +358,6 @@ a {
 .panel-identity-email {
   font-size: 12px;
 }
-/* Pinned to the very bottom of the drawer regardless of what's above it (signed in or out) -
-   .panel-drawer is itself a column flexbox filling the viewport height, so margin-top: auto
-   pushes this row down rather than needing its own fixed positioning. */
 .panel-deploy-info {
   display: flex;
   align-items: center;
@@ -387,7 +375,6 @@ a {
   color: var(--color-accent);
 }
 
-/* — page layout — */
 .page {
   max-width: 640px;
   margin: 0 auto;
@@ -416,7 +403,6 @@ a {
   margin: 0;
 }
 
-/* — feed — */
 @keyframes rowIn {
   from {
     opacity: 0;
@@ -475,7 +461,6 @@ a {
   margin-top: var(--space-6);
 }
 
-/* — note — */
 @keyframes fadeIn {
   from {
     opacity: 0;
@@ -511,7 +496,6 @@ a {
   white-space: pre-wrap;
 }
 
-/* — editor — */
 @keyframes paneIn {
   from {
     opacity: 0;
@@ -544,7 +528,6 @@ a {
   padding: var(--space-6) 0;
 }
 
-/* — site footer — */
 .site-footer {
   max-width: 640px;
   margin: 0 auto;

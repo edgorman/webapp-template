@@ -16,7 +16,6 @@ const profile: CurrentUser = {
 describe('NavBar', () => {
   it('renders the brand and theme toggle, with no account panel open by default', () => {
     renderWithApp(<NavBar />)
-    // The brand is the site's name, from config.json.
     expect(screen.getByRole('link', { name: 'Example App' })).toHaveAttribute('href', '/')
     expect(screen.getByRole('button', { name: 'Toggle dark mode' })).toBeInTheDocument()
     expect(screen.queryByRole('dialog', { name: 'Account' })).not.toBeInTheDocument()
@@ -44,9 +43,6 @@ describe('NavBar', () => {
     expect(screen.queryByRole('dialog', { name: 'Account' })).not.toBeInTheDocument()
   })
 
-  // The panel identifies you the way everyone else sees you. The Google account name is not that -
-  // it is settable elsewhere and unrelated to how you are addressed here - so only the username
-  // appears, with the email kept as a subtitle to say which account you signed in with.
   it('identifies the caller by username, with their email beneath it', async () => {
     renderWithApp(<NavBar />, { context: { user: author, profile } })
 
@@ -57,8 +53,6 @@ describe('NavBar', () => {
     expect(screen.queryByText('Ada Lovelace')).not.toBeInTheDocument()
   })
 
-  // The button sits one tap from that panel, so it takes its initial from the same name rather
-  // than from the Google one the panel no longer shows.
   it('takes the account button initial from the username', async () => {
     renderWithApp(<NavBar />, { context: { user: author, profile } })
 
@@ -80,7 +74,6 @@ describe('NavBar', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Account' }))
     expect(screen.getByRole('dialog', { name: 'Account' })).toBeInTheDocument()
 
-    // The backdrop is the dialog's positioning parent, not the dialog itself.
     const backdrop = screen.getByRole('dialog', { name: 'Account' }).parentElement!
     await userEvent.click(backdrop)
     expect(screen.queryByRole('dialog', { name: 'Account' })).not.toBeInTheDocument()

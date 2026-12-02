@@ -1,5 +1,5 @@
 variable "gcp_project_id" {
-  description = "The GCP project this environment's resources are created in (e.g. myapp-stag)"
+  description = "The app's GCP project, shared by every environment (e.g. myapp)"
   type        = string
 }
 
@@ -10,29 +10,46 @@ variable "gcp_region" {
 }
 
 variable "environment" {
-  description = "Short environment name used in resource naming (e.g. backend-stag) and passed to the backend as its ENVIRONMENT env var"
+  description = "Short environment name used in resource naming (e.g. backend-stag) and passed to every service as its ENVIRONMENT env var"
   type        = string
 }
 
 variable "backend_cors_origin" {
-  description = "Origin allowed to call the backend from a browser - this environment's frontend URL"
+  description = "Origin allowed to call the services from a browser - this environment's frontend URL"
   type        = string
 }
 
-variable "backend_initial_image" {
-  description = "Placeholder image for the Cloud Run service's initial creation; CI deploys the real image afterward (drift ignored, see cloud_run.tf)."
+variable "initial_image" {
+  description = "Placeholder image for each Cloud Run service's initial creation; CI deploys the real image afterward (drift ignored, see cloud_run.tf)."
   type        = string
   default     = "us-docker.pkg.dev/cloudrun/container/hello"
 }
 
-variable "backend_max_instances" {
-  description = "Most Cloud Run instances the backend may scale out to. 1 on purpose: the rate limiter in services/backend/internal/service/ratelimit.go counts in memory, so N instances admit N times every budget. Raise it only after moving those counters to a store every instance shares."
-  type        = number
-  default     = 1
+variable "services" {
+  description = <<-EOT
+    Every Cloud Run service the app runs, keyed by the binary under services/backend/cmd/ that is its
+    image (decision 25, docs/decisions). Set in services.auto.tfvars.json, which infrastructure/root
+    and the deploy workflows read too. Each is <name>-<environment> with its own runtime identity,
+    serves /health (decision 4), and is watched by monitoring.tf.
+      public        anyone may invoke it (a browser calls it directly); false needs an IAM invoker.
+      max_instances most instances it may scale out to. 1 for anything using the in-memory rate
+                    limiter (internal/service/ratelimit.go): N instances admit N times every budget.
+      firestore     its runtime identity may use this environment's Firestore database.
+  EOT
+  type = map(object({
+    public        = bool
+    max_instances = number
+    firestore     = bool
+  }))
+
+  validation {
+    condition     = alltrue([for name in keys(var.services) : can(regex("^[a-z][a-z0-9-]{1,23}[a-z0-9]$", name))])
+    error_message = "Service names are 3-25 lowercase letters, digits and hyphens, starting with a letter."
+  }
 }
 
 variable "ci_service_account" {
-  description = "Email of the CI service account infrastructure/root creates, granted what CI needs on this environment's resources. The workflows pass the SERVICE_ACCOUNT Actions variable."
+  description = "Email of the CI service account infrastructure/root creates, granted what CI needs on this environment's resources. The workflows pass the DEPLOY_SERVICE_ACCOUNT Actions variable."
   type        = string
 }
 

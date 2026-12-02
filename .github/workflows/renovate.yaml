@@ -1,8 +1,5 @@
 name: 'Renovate'
 
-# Self-hosted dependency updates (decision 19): one grouped PR per ecosystem, weekly, from
-# .github/renovate.json5. It runs with the personal access token in Secret Manager, as an identity
-# that reads that one secret (decision 21).
 on:
   schedule:
     - cron: '37 3 * * 1'
@@ -17,9 +14,6 @@ concurrency:
 
 jobs:
   renovate:
-    # Skipped until infrastructure/root's bootstrap writes the repository variables
-    # (docs/new-repo.md). GitHub pauses a schedule after 60 days without repository activity;
-    # running this by hand (workflow_dispatch) restarts it.
     if: vars.WORKLOAD_IDENTITY_PROVIDER != ''
     runs-on: ubuntu-latest
     permissions:
@@ -36,7 +30,7 @@ jobs:
         uses: google-github-actions/get-secretmanager-secrets@bc9c54b29fdffb8a47776820a7d26e77b379d262 # v3.0.0
         with:
           secrets: |-
-            renovate_token: projects/${{ vars.GCP_ROOT_PROJECT }}/secrets/github_provider_token/versions/latest
+            renovate_token: projects/${{ vars.GCP_PROJECT_ID }}/secrets/github_provider_token/versions/latest
       - uses: renovatebot/github-action@acdd6bda8b035c99ce59d5675816af2aa65a1774 # v46.3.14
         with:
           token: ${{ steps.secrets.outputs.renovate_token }}

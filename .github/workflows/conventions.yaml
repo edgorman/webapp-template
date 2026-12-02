@@ -1,7 +1,5 @@
 name: 'Conventions'
 
-# Separate from pull-request.yaml so a title edit reruns only these two cheap checks, not the
-# whole build. `edited` covers the title (and body, for the BREAKING CHANGE: footer).
 on:
   pull_request:
     branches:
@@ -16,8 +14,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # The squash commit subject is the PR title, and versioning parses it (root AGENTS.md, Commit
-  # Message Convention).
   pr-title:
     runs-on: ubuntu-latest
     steps:
@@ -32,17 +28,12 @@ jobs:
             exit 1
           fi
 
-  # oasdiff against main's spec, unless the PR declares itself breaking, so a deliberate wire break
-  # also bumps major.
   api-breaking:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        # Full history, so origin/main is there to read main's spec from.
         with:
           fetch-depth: 0
-      # moon alone first; the toolchain is only installed if the check will run, so a PR that
-      # leaves the spec alone, or marks itself breaking, pays for neither.
       - id: affected
         uses: ./.github/actions/moon-affected
         with:

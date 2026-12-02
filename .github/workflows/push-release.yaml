@@ -1,11 +1,5 @@
 name: 'Push Release'
 
-# A release-please release commit on main: the merge of its release PR, which changes only the files
-# release-please owns. push-commit.yaml skips such a push. Nothing deployable changed, so this
-# publishes the previous commit's artifacts under the release commit (promotion deploys by commit
-# SHA, decision 11), tags the release, and promotes it to production (decision 13). It does not
-# deploy to staging, which already runs the same code, unless an artifact is missing and has to be
-# built, which also deploys it there.
 on:
   push:
     branches:
@@ -17,25 +11,23 @@ on:
 permissions:
   contents: read
 
-# Its own group, so a later push-commit.yaml run can never supersede a release that is waiting.
 concurrency:
   group: push-release-main
   cancel-in-progress: false
 
 jobs:
-  # A release is cut only for a commit that is live and healthy on staging (decision 13). The release
-  # commit changes nothing deployable, so what staging ran is the previous commit's: its
-  # push-commit.yaml run must have succeeded (deploys and smoke test), or, when that commit was
-  # itself a release commit, its push-release.yaml run. Otherwise this stops before tagging.
   previous-commit:
-    # Skipped until root's bootstrap writes the repository variables (docs/new-repo.md); every other
-    # job waits on this one.
     if: vars.WORKLOAD_IDENTITY_PROVIDER != ''
     runs-on: ubuntu-latest
     permissions:
       contents: read
       actions: read
+    outputs:
+      matrix: ${{ steps.services.outputs.matrix }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - id: services
+        run: echo "matrix=$(jq -c '.services | keys + ["frontend"]' infrastructure/env/services.auto.tfvars.json)" >> "$GITHUB_OUTPUT"
       - name: Require the previous commit's run to have succeeded
         env:
           GH_TOKEN: ${{ github.token }}
@@ -52,23 +44,19 @@ jobs:
           echo "::error::No successful push-commit.yaml or push-release.yaml run for $PREVIOUS, the commit before this release. Fix or re-run it, then re-run this workflow."
           exit 1
 
-  # One leg per artifact, run in parallel. The previous commit's artifact is tagged (or, for the
-  # frontend, copied) under this commit in both environments. If it is missing, because that run
-  # was cancelled or aged out, the leg builds it from this commit, which has the same code.
   artifacts:
     name: artifacts-${{ matrix.service }}
     needs: previous-commit
     strategy:
       fail-fast: false
       matrix:
-        service: [backend, frontend]
+        service: ${{ fromJSON(needs.previous-commit.outputs.matrix) }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
       id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      # Signed in once for every step below, including the composite actions.
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
         with:
@@ -77,8 +65,7 @@ jobs:
       - if: matrix.service != 'frontend'
         uses: ./.github/actions/backend-deploy
         with:
-          gcp_project_id: ${{ vars.GCP_PROJECT_PREFIX }}-stag
-          prod_project_id: ${{ vars.GCP_PROJECT_PREFIX }}-prod
+          gcp_project_id: ${{ vars.GCP_PROJECT_ID }}
           gcp_region: ${{ vars.GCP_REGION }}
           image_name: ${{ matrix.service }}
           image_tag: ${{ github.sha }}
@@ -88,11 +75,8 @@ jobs:
         with:
           reuse_from: ${{ github.event.before }}
           google_client_id: ${{ vars.GOOGLE_CLIENT_ID }}
-          gcp_project_id: ${{ vars.GCP_PROJECT_PREFIX }}-stag
-          prod_project_id: ${{ vars.GCP_PROJECT_PREFIX }}-prod
+          gcp_project_id: ${{ vars.GCP_PROJECT_ID }}
 
-  # Creates the tag and the GitHub release. It waits on the artifacts (the default `if` runs it only
-  # when every leg succeeded), so a tag always has the commit-SHA artifacts promotion deploys.
   release-please:
     needs: artifacts
     runs-on: ubuntu-latest
@@ -103,7 +87,6 @@ jobs:
       release_created: ${{ steps.release.outputs.release_created }}
       tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
-      # The same token as push-commit.yaml's release-please job (decision 13).
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
         with:
@@ -113,7 +96,7 @@ jobs:
         uses: google-github-actions/get-secretmanager-secrets@bc9c54b29fdffb8a47776820a7d26e77b379d262 # v3.0.0
         with:
           secrets: |-
-            release_please_token: projects/${{ vars.GCP_ROOT_PROJECT }}/secrets/github_provider_token/versions/latest
+            release_please_token: projects/${{ vars.GCP_PROJECT_ID }}/secrets/github_provider_token/versions/latest
       - id: release
         uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
         with:
@@ -121,8 +104,6 @@ jobs:
           config-file: .github/release-please-config.json
           manifest-file: .github/.release-please-manifest.json
 
-  # Deploys the release to production from the artifacts already in prod's stores (decision 13);
-  # rollback is promote-release.yaml run by hand.
   promote:
     needs: release-please
     if: needs.release-please.outputs.release_created == 'true'

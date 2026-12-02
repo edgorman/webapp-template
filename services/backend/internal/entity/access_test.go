@@ -2,9 +2,6 @@ package entity
 
 import "testing"
 
-// The two modes are the whole scale, and each one admits exactly who it says it does. The zero
-// uid is the anonymous caller and holds nothing but public access, which is the one way this could
-// have failed open: an ownerless thing must not make a signed-out request its owner.
 func TestPermission_Allows(t *testing.T) {
 	for _, tt := range []struct {
 		name       string
@@ -26,9 +23,6 @@ func TestPermission_Allows(t *testing.T) {
 	}
 }
 
-// A pair the policy does not declare has no audience, so it denies rather than defaulting open.
-// That is what makes adding a resource without a line in the table a closed feature rather than a
-// hole, and it holds for a caller who owns the thing as much as for a stranger.
 func TestPermissionFor_UndeclaredPairsDenyEverybody(t *testing.T) {
 	permission := PermissionFor(ResourceUser, ActionCreate)
 	permission.OwnerID = "owner"
@@ -50,8 +44,6 @@ func TestPermissionFor_UndeclaredPairsDenyEverybody(t *testing.T) {
 	}
 }
 
-// Every pair the table does declare carries a mode Allows understands. A typo here would be a
-// silently closed route rather than a compile error, so it is checked rather than trusted.
 func TestPolicyDeclaresValidAccess(t *testing.T) {
 	for resource, actions := range policy {
 		if len(actions) == 0 {

@@ -2,14 +2,9 @@ $schema: './cache/schemas/toolchains.json'
 go: {}
 javascript:
   packageManager: 'npm'
-  inferTasksFromScripts: false   # tasks are declared explicitly in moon.yml
-  # services/frontend:install (`npm ci`) is the only install: left on, moon ran its own `npm install`
-  # before every task, a second install in CI that locally rewrote package-lock.json.
+  inferTasksFromScripts: false
   installDependencies: false
-  # Both default to true and write into services/frontend/package.json, which nothing here wants.
   syncPackageManagerField: false
   syncProjectWorkspaceDependencies: false
 node: {}
 npm: {}
-# Deliberately NOT enabling `typescript:`. Its sync rewrites tsconfig project
-# references, and the frontend's tsconfigs are hand-maintained.

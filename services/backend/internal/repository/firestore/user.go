@@ -13,8 +13,6 @@ import (
 	"github.com/edgorman/webapp-template/services/backend/internal/repository"
 )
 
-// userDocument is the stored shape of a profile; it exists so Firestore's field names live here
-// rather than as a second set of tags on entity.User.
 type userDocument struct {
 	Username  string    `firestore:"username"`
 	Bio       string    `firestore:"bio"`
@@ -22,9 +20,6 @@ type userDocument struct {
 	UpdatedAt time.Time `firestore:"updatedAt"`
 }
 
-// usernameDocument is a claim on one username, keyed by entity.User.UsernameKey. Uniqueness is a
-// property of that key rather than something the code checks: a second claim on a name would have
-// to be a second document at the same path, which Firestore will not hold.
 type usernameDocument struct {
 	UserID string `firestore:"userId"`
 }
@@ -38,7 +33,6 @@ func userToDocument(user entity.User) userDocument {
 	}
 }
 
-// toEntity rebuilds a profile from its stored fields; id is the document key.
 func (d userDocument) toEntity(id string) entity.User {
 	return entity.User{
 		ID:        id,
@@ -65,9 +59,6 @@ type UserRepository struct {
 	usernames *fs.CollectionRef
 }
 
-// NewUserRepository returns a repository.UserRepository backed by the "users" collection, with the
-// usernames its profiles hold reserved in a collection of their own. The client is kept because
-// writes span both collections and so have to run in a transaction.
 func NewUserRepository(client *fs.Client) *UserRepository {
 	return &UserRepository{
 		client:    client,
@@ -87,12 +78,8 @@ func (r *UserRepository) Get(ctx context.Context, id string) (entity.User, error
 	return documentToUser(doc)
 }
 
-// GetByUsername resolves a name through its reservation rather than by querying the profiles for a
-// matching field: both hops are lookups by document key, so neither needs an index and neither
-// grows more expensive as the number of users does.
 func (r *UserRepository) GetByUsername(ctx context.Context, username string) (entity.User, error) {
 	key := strings.ToLower(strings.TrimSpace(username))
-	// An empty key is not a document path Firestore can be asked about at all.
 	if key == "" {
 		return entity.User{}, repository.ErrNotFound
 	}
@@ -112,8 +99,6 @@ func (r *UserRepository) GetByUsername(ctx context.Context, username string) (en
 	return r.Get(ctx, held.UserID)
 }
 
-// Put writes the profile and, when the username is new to it, moves the reservation across in the
-// same transaction, so the two can never disagree about who holds what.
 func (r *UserRepository) Put(ctx context.Context, user entity.User) (entity.User, error) {
 	user, err := user.Normalized()
 	if err != nil {
@@ -123,14 +108,12 @@ func (r *UserRepository) Put(ctx context.Context, user entity.User) (entity.User
 	now := time.Now().UTC()
 	key := user.UsernameKey()
 
+	// Firestore transactions must do every read before any write.
 	err = r.client.RunTransaction(ctx, func(ctx context.Context, tx *fs.Transaction) error {
-		// Firestore rejects a read that follows a write within a transaction, so everything the
-		// decision below needs is fetched before anything is written.
 		var current userDocument
 		stored, err := tx.Get(r.users.Doc(user.ID))
 		switch {
 		case status.Code(err) == codes.NotFound:
-			// A profile being written for the first time holds no username yet.
 		case err != nil:
 			return err
 		default:
@@ -142,9 +125,6 @@ func (r *UserRepository) Put(ctx context.Context, user entity.User) (entity.User
 		previous := strings.ToLower(current.Username)
 		claiming := key != previous
 		if claiming {
-			// Reading the reservation here is what closes the race two callers picking the same
-			// name would otherwise open: a transaction is serialized against the documents it read
-			// by reference, so the second one to commit re-runs and finds the name gone.
 			claim, err := tx.Get(r.usernames.Doc(key))
 			switch {
 			case status.Code(err) == codes.NotFound:
@@ -161,8 +141,6 @@ func (r *UserRepository) Put(ctx context.Context, user entity.User) (entity.User
 			}
 		}
 
-		// createdAt comes from the stored profile rather than from the argument, so it cannot be
-		// backdated by a caller that assembles one itself.
 		user.CreatedAt = current.CreatedAt
 		if user.CreatedAt.IsZero() {
 			user.CreatedAt = now
@@ -187,14 +165,10 @@ func (r *UserRepository) Put(ctx context.Context, user entity.User) (entity.User
 	return user, nil
 }
 
-// Delete removes the profile and the reservation together. Dropping only the profile would leave
-// its username claimed by an account that no longer exists, and so unusable by anyone.
 func (r *UserRepository) Delete(ctx context.Context, id string) error {
 	return r.client.RunTransaction(ctx, func(ctx context.Context, tx *fs.Transaction) error {
 		stored, err := tx.Get(r.users.Doc(id))
 		if status.Code(err) == codes.NotFound {
-			// Deleting an absent profile stays the no-op it was before reservations existed; the
-			// service looks the profile up first when it wants to report a 404.
 			return nil
 		}
 		if err != nil {

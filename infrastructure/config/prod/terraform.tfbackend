@@ -1,1 +1,2 @@
-bucket = "myapp-prod-terraform-state"
+bucket = "myapp-terraform-state"
+prefix = "prod"
