@@ -1,5 +1,5 @@
 name: 'Setup Moon'
-description: 'Installs moon, and with auto-install the toolchain pinned in .prototools, without the toolchain cache'
+description: 'Installs moon, and with auto-install the toolchain pinned in .prototools and moon setup, without the toolchain cache'
 
 inputs:
   auto-install:
@@ -13,5 +13,7 @@ runs:
     - uses: moonrepo/setup-toolchain@261c62cb5b0f580c7be7c8cd0f023a2e96756095 # v0.6.4
       with:
         auto-install: ${{ inputs.auto-install }}
+        # `moon setup` installs moon's own proto before any task can call a shim (decision 10).
+        auto-setup: ${{ inputs.auto-install }}
         # The toolchain cache is disabled: restoring it loses the executable bit on proto's shim.
         cache: false
