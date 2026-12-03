@@ -11,12 +11,9 @@ resource "google_secret_manager_secret" "github_provider_token" {
 }
 
 resource "google_secret_manager_secret_version" "github_provider_token_v1" {
-  secret      = google_secret_manager_secret.github_provider_token.id
-  secret_data = var.github_provider_token
-
-  lifecycle {
-    ignore_changes = [secret_data]
-  }
+  secret                 = google_secret_manager_secret.github_provider_token.id
+  secret_data_wo         = var.github_provider_token
+  secret_data_wo_version = "1"
 }
 
 resource "google_secret_manager_secret_iam_member" "github_provider_token_accessors" {
@@ -43,12 +40,9 @@ resource "google_secret_manager_secret" "cloudflare_api_token" {
 }
 
 resource "google_secret_manager_secret_version" "cloudflare_api_token_v1" {
-  secret      = google_secret_manager_secret.cloudflare_api_token.id
-  secret_data = var.cloudflare_api_token
-
-  lifecycle {
-    ignore_changes = [secret_data]
-  }
+  secret                 = google_secret_manager_secret.cloudflare_api_token.id
+  secret_data_wo         = var.cloudflare_api_token
+  secret_data_wo_version = "1"
 }
 
 resource "google_secret_manager_secret_iam_member" "cloudflare_api_token_accessors" {

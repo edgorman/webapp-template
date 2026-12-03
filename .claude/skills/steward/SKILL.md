@@ -40,7 +40,7 @@ Three checks are required (`.github/settings.yml`): `pull-request / required`, t
 | `pr-title` | The PR title isn't a Conventional Commit: `type(scope)?!?: description`, type one of `feat`, `fix`, `build`, `chore`, `ci`, `docs`, `perf`, `refactor`, `revert`, `style`, `test` (root `AGENTS.md`) | Edit the title. The check reruns on the edit, no push needed |
 | `api-breaking` → `packages/api:breaking` | `oasdiff` against `origin/main`'s spec found a wire break (a property or route removed, a type changed, ...) | Make the change additive (see `docs/decisions/0002-api-contract.md`). If the break is deliberate, ask the user: marking the PR breaking (`!` in the title or a `BREAKING CHANGE:` footer in the body) skips the check and bumps major. Local repro: `moon run packages/api:breaking` |
 | `changed` | `moon query affected` failed | A `moon.yml` is invalid. `MOON_BASE=origin/main moon query affected` reproduces it |
-| `infrastructure-{root,staging,prod}` | `terraform init/fmt/validate/plan` with real credentials | See below |
+| `infrastructure-{root,stag,prod}` | `terraform init/fmt/validate/plan` with real credentials | See below |
 
 **The `security.yaml` scanners are advisory.** They never fail a run and are not required checks. Read their job summaries (and warning annotations) for what they found, and mention anything relevant to the diff in the PR; don't treat a finding as a CI failure (`docs/decisions/0005-ci.md`).
 

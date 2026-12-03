@@ -2,18 +2,24 @@ resource "google_service_account" "github_plan" {
   project      = google_project.project.project_id
   account_id   = "github-plan"
   display_name = "GitHub Actions - plan (read-only)"
+
+  depends_on = [google_project_service.services]
 }
 
 resource "google_service_account" "github_deploy" {
   project      = google_project.project.project_id
   account_id   = "github-deploy"
   display_name = "GitHub Actions - apply and deploy (main)"
+
+  depends_on = [google_project_service.services]
 }
 
 resource "google_service_account" "github_renovate" {
   project      = google_project.project.project_id
   account_id   = "github-renovate"
   display_name = "GitHub Actions - Renovate (main)"
+
+  depends_on = [google_project_service.services]
 }
 
 locals {
@@ -57,6 +63,8 @@ resource "google_iam_workload_identity_pool" "github_pool" {
   project                   = google_project.project.project_id
   workload_identity_pool_id = "github-pool"
   display_name              = "GitHub Pool"
+
+  depends_on = [google_project_service.services]
 }
 
 resource "google_iam_workload_identity_pool_provider" "github_provider" {
@@ -91,8 +99,6 @@ resource "google_service_account_iam_member" "github_renovate_wif" {
   member             = "principalSet://iam.googleapis.com/${google_iam_workload_identity_pool.github_pool.name}/attribute.workflow_ref/${local.repository}/.github/workflows/renovate.yaml@refs/heads/main"
 }
 
-# Bound to the caller's workflow on main: a reusable workflow's job_workflow_ref names the
-# template, which any repository could call (docs/decisions/0005-ci.md).
 resource "google_service_account_iam_member" "github_deploy_wif" {
   for_each = toset([
     "push-commit.yaml",

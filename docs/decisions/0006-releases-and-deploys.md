@@ -14,8 +14,9 @@
   - With no base at all, everything builds.
 - **release-please cuts releases** from Conventional Commit subjects (types in `AGENTS.md`). It runs with the GitHub PAT, so its pull request triggers the checks.
   - When it opens or updates the release pull request, prod's plan is posted on it.
+  - Only `push-commit.yaml` opens pull requests (`skip-github-release`), and only `push-release.yaml` tags releases (`skip-github-pull-request`). A tag therefore always comes with a promotion, even when a release pull request merges while an earlier run is still going.
 - **A release commit has its own workflow.** `push-release.yaml` runs only for `CHANGELOG.md` and the release manifest:
-  - It requires the previous commit's run to have passed.
+  - It requires the previous commit's run to have passed, waiting up to 30 minutes for one that is still running. A run that was superseded while pending counts as not passed, and re-running it would redeploy older code over staging.
   - It re-tags that commit's artifacts under the release commit's SHA, and tags the release.
   - It calls `promote-release.yaml`.
 - **Promotion** (`promote-release.yaml`), all from the tagged commit:

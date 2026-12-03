@@ -15,7 +15,7 @@ jobs:
       actions: read
     outputs:
       infrastructure-root: ${{ steps.base.outputs.base == '' || fromJSON(steps.affected.outputs.affected || '{}').root }}
-      infrastructure-staging: ${{ steps.base.outputs.base == '' || fromJSON(steps.affected.outputs.affected || '{}').staging }}
+      infrastructure-stag: ${{ steps.base.outputs.base == '' || fromJSON(steps.affected.outputs.affected || '{}').stag }}
       backend: ${{ steps.base.outputs.base == '' || fromJSON(steps.affected.outputs.affected || '{}').backend }}
       frontend: ${{ steps.base.outputs.base == '' || fromJSON(steps.affected.outputs.affected || '{}').frontend }}
       deployable: ${{ steps.base.outputs.base == '' || fromJSON(steps.affected.outputs.affected || '{}').deployable }}
@@ -60,10 +60,10 @@ jobs:
           base: ${{ steps.base.outputs.base }}
           tasks: |
             root=deploy-root:apply
-            staging=deploy-staging:apply
+            stag=deploy-stag:apply
             backend=services/backend:publish
             frontend=services/frontend:publish
-            deployable=deploy-root:apply deploy-staging:apply services/backend:publish services/frontend:publish
+            deployable=deploy-root:apply deploy-stag:apply services/backend:publish services/frontend:publish
 
   infrastructure-root:
     needs: changed
@@ -100,9 +100,9 @@ jobs:
           TF_VAR_github_provider_token: ${{ steps.secrets.outputs.github_provider_token }}
           TF_VAR_cloudflare_api_token: ${{ steps.secrets.outputs.cloudflare_api_token }}
 
-  infrastructure-staging:
+  infrastructure-stag:
     needs: [changed, infrastructure-root]
-    if: ${{ !cancelled() && !failure() && needs.changed.outputs.infrastructure-staging == 'true' }}
+    if: ${{ !cancelled() && !failure() && needs.changed.outputs.infrastructure-stag == 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -124,14 +124,14 @@ jobs:
       - uses: ./.template/.github/actions/terraform-apply
         with:
           terraform_directory: 'infrastructure/env'
-          config_directory: 'infrastructure/config/staging'
+          config_directory: 'infrastructure/config/stag'
         env:
           TF_VAR_google_client_id: ${{ vars.GOOGLE_CLIENT_ID }}
           TF_VAR_ci_service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}
 
   services:
     name: services-${{ matrix.service }}
-    needs: [changed, infrastructure-root, infrastructure-staging]
+    needs: [changed, infrastructure-root, infrastructure-stag]
     if: ${{ !cancelled() && !failure() && needs.changed.result == 'success' }}
     strategy:
       fail-fast: false
@@ -164,7 +164,7 @@ jobs:
           image_tag: ${{ github.sha }}
           reuse_from: ${{ needs.changed.outputs.backend != 'true' && needs.changed.outputs.base_sha || '' }}
       - if: matrix.service == 'frontend'
-        uses: ./.template/.github/actions/frontend-staging
+        uses: ./.template/.github/actions/frontend-stag
         with:
           reuse_from: ${{ needs.changed.outputs.frontend != 'true' && needs.changed.outputs.base_sha || '' }}
           google_client_id: ${{ vars.GOOGLE_CLIENT_ID }}
@@ -224,6 +224,7 @@ jobs:
         uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
         with:
           token: ${{ steps.secrets.outputs.release_please_token }}
+          skip-github-release: true
           config-file: .github/release-please-config.json
           manifest-file: .github/.release-please-manifest.json
 

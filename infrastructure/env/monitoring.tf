@@ -55,8 +55,6 @@ resource "google_monitoring_uptime_check_config" "health" {
   timeout      = "10s"
   period       = "900s"
 
-  # The services are private, so the check signs in as the Monitoring service agent, which holds
-  # run.routes.invoke by default. If a project lacks it, grant that agent roles/run.invoker.
   monitored_resource {
     type = "cloud_run_revision"
 

@@ -20,7 +20,7 @@ jobs:
       test-emulator: ${{ fromJSON(steps.affected.outputs.affected)['test-emulator'] }}
       api-drift: ${{ fromJSON(steps.affected.outputs.affected)['api-drift'] }}
       infrastructure-root: ${{ fromJSON(steps.affected.outputs.affected).root }}
-      infrastructure-staging: ${{ fromJSON(steps.affected.outputs.affected).staging }}
+      infrastructure-stag: ${{ fromJSON(steps.affected.outputs.affected).stag }}
       infrastructure-prod: ${{ fromJSON(steps.affected.outputs.affected).prod }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -43,7 +43,7 @@ jobs:
             test-emulator=:test
             api-drift=${{ env.API_DRIFT_TARGETS }}
             root=deploy-root:plan
-            staging=deploy-staging:plan
+            stag=deploy-stag:plan
             prod=deploy-prod:plan
 
   lint-check:
@@ -162,9 +162,9 @@ jobs:
           TF_VAR_github_provider_token: ''
           TF_VAR_cloudflare_api_token: plan-only-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 
-  infrastructure-staging:
+  infrastructure-stag:
     needs: changed
-    if: needs.changed.outputs.infrastructure-staging == 'true' && vars.WORKLOAD_IDENTITY_PROVIDER != ''
+    if: needs.changed.outputs.infrastructure-stag == 'true' && vars.WORKLOAD_IDENTITY_PROVIDER != ''
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -187,7 +187,7 @@ jobs:
       - uses: ./.template/.github/actions/terraform-plan
         with:
           terraform_directory: 'infrastructure/env'
-          config_directory: 'infrastructure/config/staging'
+          config_directory: 'infrastructure/config/stag'
           github_token: ${{ secrets.GITHUB_TOKEN }}
         env:
           TF_VAR_google_client_id: ${{ vars.GOOGLE_CLIENT_ID }}
@@ -225,7 +225,7 @@ jobs:
           TF_VAR_ci_service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}
 
   required:
-    needs: [changed, lint-check, test, api-drift, infrastructure-root, infrastructure-staging, infrastructure-prod]
+    needs: [changed, lint-check, test, api-drift, infrastructure-root, infrastructure-stag, infrastructure-prod]
     if: always()
     runs-on: ubuntu-latest
     steps:

@@ -80,8 +80,6 @@ resource "google_cloud_run_v2_service" "service" {
   }
 }
 
-# Only the Worker may invoke the services; the browser reaches them through its /api
-# (docs/decisions/0004-frontend.md).
 resource "google_service_account" "worker" {
   project      = var.gcp_project_id
   account_id   = "worker-${var.environment}"
@@ -98,8 +96,6 @@ resource "google_cloud_run_v2_service_iam_member" "worker" {
   member   = "serviceAccount:${google_service_account.worker.email}"
 }
 
-# Cloudflare can't federate with Google, so the Worker signs with a key. It lives in this
-# state and in Secret Manager, where the deploy reads it into a Worker secret.
 resource "google_service_account_key" "worker" {
   service_account_id = google_service_account.worker.name
 }

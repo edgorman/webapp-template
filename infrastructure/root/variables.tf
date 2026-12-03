@@ -1,21 +1,21 @@
 variable "gcp_project_id" {
-  description = "The id of the app's GCP project, created by hand before the first apply. Both environments live in it."
+  description = "The app's GCP project"
   type        = string
 }
 
 variable "gcp_region" {
-  description = "The region every regional resource is created in"
+  description = "Region of every regional resource"
   type        = string
   default     = "europe-west1"
 }
 
 variable "app_name" {
-  description = "Short name of the app (lowercase, hyphens). The Cloudflare Workers are <app_name>-<environment>."
+  description = "Short name of the app, prefixing the Cloudflare Workers"
   type        = string
 }
 
 variable "environments" {
-  description = "The environments sharing the project, each with a Firestore database of the same name (firestore.tf)."
+  description = "Environment names, each with a Firestore database and a Worker"
   type        = list(string)
   default     = ["stag", "prod"]
 
@@ -26,7 +26,7 @@ variable "environments" {
 }
 
 variable "github_provider_token" {
-  description = "GitHub PAT (repo scope) for the `github` provider. Passed by hand at bootstrap only; CI sources it from Secret Manager after (see gcp_secret.tf)."
+  description = "GitHub token for the github provider"
   type        = string
   sensitive   = true
 }
@@ -42,47 +42,47 @@ variable "github_repository_name" {
 }
 
 variable "cloudflare_account_id" {
-  description = "The id of the Cloudflare account. Not a secret (it is in the dashboard's URLs), so it is set in terraform.tfvars and written to the CLOUDFLARE_ACCOUNT_ID Actions variable."
+  description = "The id of the Cloudflare account"
   type        = string
 }
 
 variable "cloudflare_api_token" {
-  description = "API token granting CI/CD access to the Cloudflare account. Passed by hand at bootstrap only; deploy sources it from Secret Manager after (see gcp_secret.tf)."
+  description = "Cloudflare API token for the cloudflare provider and deploys"
   type        = string
   sensitive   = true
 }
 
 variable "google_client_id" {
-  description = "Google OAuth 2.0 client ID for Google Sign-In, propagated to both services via the GOOGLE_CLIENT_ID Actions variable. Not a secret - it identifies the app."
+  description = "Google OAuth client id for sign-in"
   type        = string
   default     = ""
 }
 
 variable "site_name" {
-  description = "Display name of the site, shown in page titles and link previews (the SITE_NAME Actions variable)"
+  description = "Display name of the site"
   type        = string
 }
 
 variable "cloudflare_zone" {
-  description = "The Cloudflare zone (domain) the frontend hostnames live in, e.g. example.com. Empty when there is no domain: the frontends are then served only at their workers.dev addresses."
+  description = "Cloudflare zone the frontend hostnames live in"
   type        = string
   default     = ""
 }
 
 variable "frontend_hostnames" {
-  description = "Full hostname of each environment's frontend, inside cloudflare_zone, e.g. { stag = \"staging.example.com\", prod = \"example.com\" }. An environment left out is served at its workers.dev address."
+  description = "Frontend hostname of each environment"
   type        = map(string)
   default     = {}
 }
 
 variable "backend_registry_keep_count" {
-  description = "How many of the most recent Artifact Registry versions the backend repository keeps; everything older is deleted by the repository's cleanup_policies."
+  description = "Image versions the backend repository keeps"
   type        = number
   default     = 30
 }
 
 variable "frontend_retention_days" {
-  description = "How many days a commit-SHA folder survives in the frontend bucket before the bucket's lifecycle rule deletes it."
+  description = "Days a commit's folder stays in the frontend bucket"
   type        = number
   default     = 90
 }
