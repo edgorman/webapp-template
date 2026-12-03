@@ -48,7 +48,7 @@ flowchart LR
 | `.github` | Reusable workflows and composite actions, which projects made from the template call pinned to a commit: PR checks, staging deploy on merge, release PR and promotion to prod |
 | `docs/decisions` | Why things are the way they are |
 
-Every merge to `main` deploys to staging; production releases are cut by merging release-please's release PR. Nothing is ever applied or deployed by hand.
+Every merge to `main` deploys to staging; production releases are cut by merging release-please's release PR. Infrastructure is applied by an admin commenting `/apply` on the PR that changes it, and on the release PR for production. Nothing is ever applied or deployed by hand.
 
 ## Developing with moon
 

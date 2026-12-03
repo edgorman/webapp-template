@@ -104,7 +104,7 @@ resource "google_service_account_iam_member" "github_deploy_wif" {
     "push-commit.yaml",
     "push-release.yaml",
     "promote-release.yaml",
-    "apply-infrastructure-prod.yaml",
+    "apply-infrastructure.yaml",
   ])
 
   service_account_id = google_service_account.github_deploy.name

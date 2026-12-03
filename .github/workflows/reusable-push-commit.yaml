@@ -14,11 +14,10 @@ jobs:
       contents: read
       actions: read
     outputs:
-      infrastructure-root: ${{ steps.base.outputs.base == '' || fromJSON(steps.affected.outputs.affected || '{}').root }}
-      infrastructure-stag: ${{ steps.base.outputs.base == '' || fromJSON(steps.affected.outputs.affected || '{}').stag }}
       backend: ${{ steps.base.outputs.base == '' || fromJSON(steps.affected.outputs.affected || '{}').backend }}
       frontend: ${{ steps.base.outputs.base == '' || fromJSON(steps.affected.outputs.affected || '{}').frontend }}
       deployable: ${{ steps.base.outputs.base == '' || fromJSON(steps.affected.outputs.affected || '{}').deployable }}
+      base: ${{ steps.base.outputs.base }}
       base_sha: ${{ steps.base.outputs.base_sha }}
       matrix: ${{ steps.services.outputs.matrix }}
     steps:
@@ -59,15 +58,13 @@ jobs:
         with:
           base: ${{ steps.base.outputs.base }}
           tasks: |
-            root=deploy-root:apply
-            stag=deploy-stag:apply
             backend=services/backend:publish
             frontend=services/frontend:publish
-            deployable=deploy-root:apply deploy-stag:apply services/backend:publish services/frontend:publish
+            deployable=services/backend:publish services/frontend:publish
 
   infrastructure-root:
     needs: changed
-    if: needs.changed.outputs.infrastructure-root == 'true'
+    if: needs.changed.outputs.base == ''
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -102,7 +99,7 @@ jobs:
 
   infrastructure-stag:
     needs: [changed, infrastructure-root]
-    if: ${{ !cancelled() && !failure() && needs.changed.outputs.infrastructure-stag == 'true' }}
+    if: ${{ !cancelled() && !failure() && needs.changed.result == 'success' && needs.changed.outputs.base == '' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -206,8 +203,6 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    outputs:
-      pr_number: ${{ steps.release.outputs.prs_created == 'true' && fromJSON(steps.release.outputs.pr).number || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Authenticate to Google Cloud
@@ -227,35 +222,3 @@ jobs:
           skip-github-release: true
           config-file: .github/release-please-config.json
           manifest-file: .github/.release-please-manifest.json
-
-  plan-prod:
-    needs: release-please
-    if: needs.release-please.outputs.pr_number != ''
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
-      pull-requests: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - name: Check out the template
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          repository: ${{ job.workflow_repository }}
-          ref: ${{ job.workflow_sha }}
-          path: .template
-          persist-credentials: false
-      - name: Authenticate to Google Cloud
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
-        with:
-          workload_identity_provider: ${{ vars.WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ vars.PLAN_SERVICE_ACCOUNT }}
-      - uses: ./.template/.github/actions/terraform-plan
-        with:
-          terraform_directory: 'infrastructure/env'
-          config_directory: 'infrastructure/config/prod'
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          pull_request_number: ${{ needs.release-please.outputs.pr_number }}
-        env:
-          TF_VAR_google_client_id: ${{ vars.GOOGLE_CLIENT_ID }}
-          TF_VAR_ci_service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}

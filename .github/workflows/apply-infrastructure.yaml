@@ -1,0 +1,22 @@
+name: 'Apply Infrastructure'
+
+on:
+  issue_comment:
+    types:
+      - created
+
+concurrency:
+  group: ${{ startsWith(github.event.comment.body, '/apply') && 'terraform-apply' || format('ignored-{0}', github.run_id) }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  apply-infrastructure:
+    if: github.event.issue.pull_request && startsWith(github.event.comment.body, '/apply')
+    permissions:
+      contents: read
+      id-token: write
+      pull-requests: write
+      statuses: write
+    uses: ./.github/workflows/reusable-apply-infrastructure.yaml

@@ -50,6 +50,7 @@ branches:
         strict: true
         contexts:
           - pull-request / required
+          - infrastructure / applied
           - conventions / pr-title
           - conventions / api-breaking
 

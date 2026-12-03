@@ -41,6 +41,7 @@ Three checks are required (`.github/settings.yml`): `pull-request / required`, t
 | `api-breaking` → `packages/api:breaking` | `oasdiff` against `origin/main`'s spec found a wire break (a property or route removed, a type changed, ...) | Make the change additive (see `docs/decisions/0002-api-contract.md`). If the break is deliberate, ask the user: marking the PR breaking (`!` in the title or a `BREAKING CHANGE:` footer in the body) skips the check and bumps major. Local repro: `moon run packages/api:breaking` |
 | `changed` | `moon query affected` failed | A `moon.yml` is invalid. `MOON_BASE=origin/main moon query affected` reproduces it |
 | `infrastructure-{root,stag,prod}` | `terraform init/fmt/validate/plan` with real credentials | See below |
+| `infrastructure / applied` | `pending` ("Planned: comment /apply"): the plan has changes nobody has applied. `failure`: the apply failed | The user comments `/apply`; it is not yours to comment. After a failure, fix the cause, push, and tell the user to comment again |
 
 **The `security.yaml` scanners are advisory.** They never fail a run and are not required checks. Read their job summaries (and warning annotations) for what they found, and mention anything relevant to the diff in the PR; don't treat a finding as a CI failure (`docs/decisions/0005-ci.md`).
 
@@ -54,7 +55,7 @@ The plan job posts its output as a PR comment. Read it:
 - `fmt`/`validate` errors: fix them.
 - Plan errors (permissions, API not enabled, provider errors, state): stop and comment on the PR with the error. These need the user.
 - **Never** run `terraform apply`, `gcloud run deploy`, `wrangler` or anything else that mutates an environment. `.claude/settings.json` denies them anyway.
-- A new per-environment resource that a merge-time job writes to also needs `apply-infrastructure-prod.yaml` run after merge. The user does that; say so in the PR body.
+- A PR with infrastructure changes waits on `infrastructure / applied`. Say in the PR body that the user must comment `/apply`; on the release PR it applies prod.
 
 ## Branch and merge rules
 

@@ -20,5 +20,4 @@ jobs:
       contents: read
       actions: read
       id-token: write
-      pull-requests: write
     uses: ./.github/workflows/reusable-push-commit.yaml

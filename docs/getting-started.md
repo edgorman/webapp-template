@@ -43,6 +43,8 @@ Commit and push the result. The push applies staging's infrastructure, deploys b
 
 Merging to `main` keeps staging current and keeps a release PR open. Merging that PR tags a release and promotes the same images and bundle to production ([6](decisions/0006-releases-and-deploys.md)).
 
+A PR that changes infrastructure holds the `infrastructure / applied` check until an admin comments `/apply`, which applies root and then staging. The release PR does the same for production, so its infrastructure is applied before the release is tagged ([5](decisions/0005-ci.md)).
+
 ## 4. Make it yours
 
 - **Add a resource.** Describe it in `packages/api/openapi.yaml`, following `Note`:
