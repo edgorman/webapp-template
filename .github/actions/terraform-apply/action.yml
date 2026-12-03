@@ -35,6 +35,6 @@ runs:
       env:
         VAR_FILE: ${{ github.workspace }}/${{ inputs.config_directory }}/terraform.tfvars
       run: |
-        terraform plan -var-file="$VAR_FILE" -input=false -no-color -out=tfplan.binary
+        terraform plan -var-file="$VAR_FILE" -lock-timeout=10m -input=false -no-color -out=tfplan.binary
         { echo '```hcl'; terraform show -no-color tfplan.binary; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-        terraform apply -input=false tfplan.binary
+        terraform apply -lock-timeout=10m -input=false tfplan.binary

@@ -13,14 +13,3 @@ tasks:
       - '/.github/workflows/pull-request.yaml'
     options:
       cache: false
-
-  apply:
-    command: 'noop'
-    inputs:
-      - 'terraform.tfbackend'
-      - 'terraform.tfvars'
-      - 'project://infra-env'
-      - '/.github/actions/terraform-apply/**/*'
-      - '/.github/workflows/push-commit.yaml'
-    options:
-      cache: false

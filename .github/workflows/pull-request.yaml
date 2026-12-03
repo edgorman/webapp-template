@@ -17,4 +17,5 @@ jobs:
       contents: read
       id-token: write
       pull-requests: write
+      statuses: write
     uses: ./.github/workflows/reusable-pull-request.yaml
