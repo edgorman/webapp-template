@@ -90,19 +90,17 @@ site_name = "$site_name"
 
 google_client_id = "$client_id"
 EOF
-for env in staging:stag prod:prod; do
-  dir=${env%%:*} name=${env##*:}
-  cat >"infrastructure/config/$dir/terraform.tfvars" <<EOF
+for env in stag prod; do
+  cat >"infrastructure/config/$env/terraform.tfvars" <<EOF
 gcp_project_id = "$project"
 gcp_region     = "$region"
-environment    = "$name"
+environment    = "$env"
 
 alert_notification_emails = $(jq -r 'map("\"\(.)\"") | "[" + join(", ") + "]"' <<<"$emails")
 EOF
 done
-for env in root:root staging:stag prod:prod; do
-  dir=${env%%:*} prefix=${env##*:}
-  printf 'bucket = "%s-terraform-state"\nprefix = "%s"\n' "$project" "$prefix" >"infrastructure/config/$dir/terraform.tfbackend"
+for env in root stag prod; do
+  printf 'bucket = "%s-terraform-state"\nprefix = "%s"\n' "$project" "$env" >"infrastructure/config/$env/terraform.tfbackend"
 done
 
 terraform fmt -recursive infrastructure/config >/dev/null
@@ -119,13 +117,17 @@ if [ -n "$template" ]; then
     sed -i.bak -E "s#uses: \./\.github/workflows/(reusable-[^ ]+\.yaml)#uses: $template/.github/workflows/\1@$sha \# main#" "$caller"
     rm -f "$caller.bak"
   done
-  git rm -rq .github/workflows/reusable-*.yaml .github/actions .github/scripts
+  git rm -rq --ignore-unmatch .github/workflows/reusable-*.yaml .github/actions .github/scripts
   echo "Workflows now call $template at $sha; Renovate keeps that pin current."
 fi
 
 echo
-echo 'Applying infrastructure/root with local state, then moving the state into its bucket...'
-(cd infrastructure/root && TF_VAR_github_provider_token="$github_token" TF_VAR_cloudflare_api_token="$cloudflare_token" make init)
+if gcloud storage ls "gs://$project-terraform-state/root/default.tfstate" >/dev/null 2>&1; then
+  echo 'infrastructure/root is already applied and its state is in the bucket; skipping.'
+else
+  echo 'Applying infrastructure/root with local state, then moving the state into its bucket...'
+  (cd infrastructure/root && TF_VAR_github_provider_token="$github_token" TF_VAR_cloudflare_api_token="$cloudflare_token" make init)
+fi
 
 cat <<EOF
 
