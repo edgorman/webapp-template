@@ -229,12 +229,20 @@ describe('_worker.js', () => {
   })
 
   it('describes a note the same way the SPA does', async () => {
-    const body = `line one\n\n  line two ${'word '.repeat(60)}`
-    backend()
-    global.fetch = vi.fn(async () => Response.json({ ...publicNote, body })) as typeof fetch
-    const html = await (await get('https://example.com/note/note1')).text()
-    expect(html).toContain(`<meta name="description" content="${snippetFrom(body)}" />`)
-    expect(snippetFrom(body).length).toBeLessThanOrEqual(160)
+    for (const body of [`line one\n\n  line two ${'word '.repeat(60)}`, `${'a'.repeat(158)}😀 cut inside the emoji`]) {
+      global.fetch = vi.fn(async () => Response.json({ ...publicNote, body })) as typeof fetch
+      const html = await (await get('https://example.com/note/note1')).text()
+      expect(html).toContain(`<meta name="description" content="${snippetFrom(body)}" />`)
+      expect(snippetFrom(body).length).toBeLessThanOrEqual(160)
+    }
+  })
+
+  it('rate-limits the sitemap, which reads every public note', async () => {
+    const calls = backend()
+    const refused = { limit: async () => ({ success: false }) }
+    const response = await get('https://example.com/sitemap.xml', env(undefined, { IP_LIMITER: refused }))
+    expect(response.status).toBe(429)
+    expect(calls).toEqual([])
   })
 
   describe('/api', () => {

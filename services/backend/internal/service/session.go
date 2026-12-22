@@ -2,6 +2,7 @@ package service
 
 import (
 	"errors"
+	"mime"
 	"net/http"
 	"time"
 
@@ -11,6 +12,12 @@ import (
 
 // CreateSession puts a verified ID token in an HttpOnly cookie, so page scripts never hold it.
 func (s *Service) CreateSession(w http.ResponseWriter, r *http.Request) {
+	// SameSite can't stop another site's form from setting a cookie, but a form can't send JSON.
+	if mediaType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); mediaType != "application/json" {
+		writeError(w, http.StatusUnsupportedMediaType, "Content-Type must be application/json")
+		return
+	}
+
 	var body api.SessionRequest
 	if !readJSON(w, r, &body) {
 		return

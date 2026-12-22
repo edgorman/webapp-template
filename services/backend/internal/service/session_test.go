@@ -21,8 +21,14 @@ func sessionService(verifier repository.TokenVerifier, environment string) *Serv
 }
 
 func postSession(s *Service, body string) *httptest.ResponseRecorder {
+	return postSessionAs(s, "application/json", body)
+}
+
+func postSessionAs(s *Service, contentType, body string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(http.MethodPost, "/session", strings.NewReader(body))
+	req.Header.Set("Content-Type", contentType)
 	rec := httptest.NewRecorder()
-	s.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/session", strings.NewReader(body)))
+	s.Handler().ServeHTTP(rec, req)
 	return rec
 }
 
@@ -79,6 +85,23 @@ func TestCreateSession_RefusesBadTokens(t *testing.T) {
 				t.Error("a refused session must not set a cookie")
 			}
 		})
+	}
+}
+
+func TestCreateSession_RefusesWhatAnotherSitesFormCanSend(t *testing.T) {
+	for contentType, want := range map[string]int{
+		"application/json; charset=utf-8":   http.StatusOK,
+		"text/plain":                        http.StatusUnsupportedMediaType,
+		"application/x-www-form-urlencoded": http.StatusUnsupportedMediaType,
+		"":                                  http.StatusUnsupportedMediaType,
+	} {
+		rec := postSessionAs(sessionService(fakeVerifier{uid: "attacker"}, "prod"), contentType, `{"idToken":"x"}`)
+		if rec.Code != want {
+			t.Errorf("Content-Type %q: status = %d, want %d", contentType, rec.Code, want)
+		}
+		if got := len(rec.Result().Cookies()); (got == 1) != (want == http.StatusOK) {
+			t.Errorf("Content-Type %q: got %d cookies", contentType, got)
+		}
 	}
 }
 

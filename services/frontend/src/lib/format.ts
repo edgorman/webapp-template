@@ -11,7 +11,8 @@ export function formatDate(iso: string): string {
 export function snippetFrom(body: string, max = 160): string {
   const plain = body.replace(/\s+/g, ' ').trim()
   if (plain.length <= max) return plain
-  return `${plain.slice(0, max - 1).trimEnd()}…`
+  // The cut may fall inside an emoji, leaving half of it.
+  return `${plain.slice(0, max - 1).replace(/[\uD800-\uDBFF]$/, '').trimEnd()}…`
 }
 
 export function releaseUrl(githubRepo: string, version: string): string {
