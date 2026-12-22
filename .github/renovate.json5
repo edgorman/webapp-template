@@ -179,6 +179,13 @@
       automerge: false,
     },
     {
+      // Most malicious releases are npm packages, and theirs run code when they are installed.
+      matchDatasources: [
+        'npm',
+      ],
+      minimumReleaseAge: '7 days',
+    },
+    {
       // Neither base image has a release date Renovate can read, and by default that holds an update for ever.
       matchDatasources: [
         'docker',

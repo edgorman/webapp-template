@@ -71,14 +71,15 @@ runs:
         echo "version=$version" >> "$GITHUB_OUTPUT"
 
     - name: Deploy to Cloudflare Workers
+      # Runs from the repository root: in services/frontend, installing wrangler would also install every
+      # frontend package and run its install scripts beside the credentials.
       uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
       with:
         apiToken: ${{ steps.secrets.outputs.cloudflare_api_token }}
         accountId: ${{ inputs.cloudflare_account_id }}
-        workingDirectory: services/frontend
         # renovate: datasource=npm depName=wrangler
         wranglerVersion: '4.176.0'
-        command: deploy --name ${{ inputs.app_name }}-${{ inputs.environment }} --assets dist --message ${{ inputs.commit }} --tag ${{ steps.config.outputs.version }} --secrets-file ${{ runner.temp }}/worker-secrets.json
+        command: deploy --config services/frontend/wrangler.jsonc --name ${{ inputs.app_name }}-${{ inputs.environment }} --assets services/frontend/dist --message ${{ inputs.commit }} --tag ${{ steps.config.outputs.version }} --secrets-file ${{ runner.temp }}/worker-secrets.json
 
     - name: Remove Worker Secrets
       if: always()
