@@ -60,10 +60,12 @@ function DeleteAccount({ onDeleted }: { onDeleted: () => void }) {
     setError(null)
     api
       .deleteUser()
-      .then(() => {
-        signOut()
-        onDeleted()
-      })
+      .then(() =>
+        signOut().catch(() => {
+          throw new Error("Your account is deleted, but we couldn't sign you out. Use Sign out to try again.")
+        }),
+      )
+      .then(onDeleted)
       .catch((err: unknown) => {
         setError(errorMessage(err, 'Failed to delete your account'))
         setDeleting(false)
@@ -80,12 +82,38 @@ function DeleteAccount({ onDeleted }: { onDeleted: () => void }) {
   )
 }
 
+function SignOut({ onSignedOut }: { onSignedOut: () => void }) {
+  const { signOut } = useApp()
+  const [signingOut, setSigningOut] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const leave = () => {
+    setSigningOut(true)
+    setError(null)
+    signOut()
+      .then(onSignedOut)
+      .catch((err: unknown) => {
+        setError(errorMessage(err, 'Failed to sign out'))
+        setSigningOut(false)
+      })
+  }
+
+  return (
+    <>
+      <button type="button" className="btn btn-ghost btn-block" onClick={leave} disabled={signingOut}>
+        {signingOut ? 'Signing out…' : 'Sign out'}
+      </button>
+      {error && <p role="alert">{error}</p>}
+    </>
+  )
+}
+
 interface Props {
   onClose: () => void
 }
 
 export function AccountPanel({ onClose }: Props) {
-  const { user, profile, profileError, authError, authReady, renderSignInButton, signOut, config } = useApp()
+  const { user, profile, profileError, authError, authReady, renderSignInButton, config } = useApp()
   const { version, environment, githubRepo } = config
 
   useEffect(() => {
@@ -122,9 +150,7 @@ export function AccountPanel({ onClose }: Props) {
             <Link to="/note/new" className="btn btn-primary btn-block" onClick={onClose}>
               New note
             </Link>
-            <button type="button" className="btn btn-ghost btn-block" onClick={() => { signOut(); onClose() }}>
-              Sign out
-            </button>
+            <SignOut onSignedOut={onClose} />
             <DeleteAccount onDeleted={onClose} />
           </>
         ) : (

@@ -11,7 +11,7 @@ export function fakeAppContext(overrides: Partial<AppContextValue> = {}): AppCon
     authError: null,
     authReady: true,
     renderSignInButton: () => {},
-    signOut: () => {},
+    signOut: async () => {},
     theme: 'light',
     toggleTheme: () => {},
     profile: null,

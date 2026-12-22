@@ -30,7 +30,7 @@ describe('NavBar', () => {
   })
 
   it('opens the account panel with New note and Sign out when signed in', async () => {
-    const signOut = vi.fn()
+    const signOut = vi.fn().mockResolvedValue(undefined)
     renderWithApp(<NavBar />, { context: { user: author, profile, signOut } })
 
     await userEvent.click(screen.getByRole('button', { name: 'Account' }))

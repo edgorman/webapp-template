@@ -18,13 +18,14 @@ The frontend is a single-page app that has to serve every environment from one b
   - They cover `/api/*` and `/sitemap.xml`, which reads every public item.
   - Keys carry the hostname, so staging and production count apart.
   - Counts are per Cloudflare location and eventually consistent. A refusal is a `429` with `Retry-After: 60`, and it never reaches Cloud Run.
+  - Opening `/note/:id` counts too, because its link preview is a backend read. Over the limit, the page is served without the preview.
 - **Runtime configuration.** The bundle holds nothing environment-specific. `config.json`, written next to it at deploy time, carries `backendUrl` (read only by the Worker), `siteUrl` (always production's), `siteName`, `version`, `environment` and `githubRepo`, and `src/lib/config.ts` reads it before the first render.
   - `VITE_GOOGLE_CLIENT_ID` is the one build-time value, because one OAuth client serves every environment.
   - Locally, Vite proxies `/api` to `BACKEND_URL` (default `http://localhost:8080`).
 - **Sign-in uses Google Identity Services.** The ID token is handed to `POST /api/session` for the cookie and then dropped ([3](0003-backend.md)).
   - `sessionStorage` keeps only who is signed in and until when, so a reload knows without a request.
   - With nothing to restore, `prompt()` asks Google for a token; that call is also what makes `auto_select` work.
-  - Signing out calls `DELETE /api/session` and `disableAutoSelect()`.
+  - Signing out calls `DELETE /api/session`, then `disableAutoSelect()`. If the call fails the user stays signed in and is told, because the cookie still works.
   - A tab signs itself out when the session expires or a request comes back `401`.
   - In `vite dev` without `VITE_GOOGLE_CLIENT_ID`, a **Sign in as a developer** button uses the local backend's `dev` token.
 - **Pages** live in `src/pages`, and `App.tsx` lists the routes. `src/gen` holds only the API types ([2](0002-api-contract.md)).

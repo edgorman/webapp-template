@@ -75,7 +75,7 @@ describe('AccountPanel', () => {
 
   it('deletes the account after confirming, then signs out', async () => {
     const deleteUser = vi.fn().mockResolvedValue(undefined)
-    const signOut = vi.fn()
+    const signOut = vi.fn().mockResolvedValue(undefined)
     const onClose = vi.fn()
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
     const api = { deleteUser } as unknown as Api
@@ -87,6 +87,23 @@ describe('AccountPanel', () => {
     expect(deleteUser).toHaveBeenCalled()
     expect(signOut).toHaveBeenCalled()
     expect(onClose).toHaveBeenCalled()
+    confirm.mockRestore()
+  })
+
+  it('stays open and says so when signing out fails, whether asked for or after deleting the account', async () => {
+    const signOut = vi.fn().mockRejectedValue(new Error('still signed in'))
+    const onClose = vi.fn()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const api = { deleteUser: vi.fn().mockResolvedValue(undefined) } as unknown as Api
+    renderWithApp(<AccountPanel onClose={onClose} />, { context: { api, user, profile, signOut } })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    expect(await screen.findByText('still signed in')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeEnabled()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete account' }))
+    expect(await screen.findByText(/Your account is deleted, but/)).toBeInTheDocument()
+    expect(onClose).not.toHaveBeenCalled()
     confirm.mockRestore()
   })
 

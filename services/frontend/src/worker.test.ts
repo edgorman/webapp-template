@@ -104,6 +104,16 @@ describe('_worker.js', () => {
     expect(html).toBe(SHELL)
   })
 
+  it('serves the plain shell without asking the backend once the address runs out, or the limiter fails', async () => {
+    for (const limit of [async () => ({ success: false }), async () => { throw new Error('limiter down') }]) {
+      const calls = backend()
+      const response = await get('https://example.com/note/note1', env(undefined, { IP_LIMITER: { limit } }))
+      expect(response.status).toBe(200)
+      expect(await response.text()).toBe(SHELL)
+      expect(calls).toEqual([])
+    }
+  })
+
   it("keeps $' and $& in a title literal", async () => {
     backend()
     global.fetch = vi.fn(async () => Response.json({ ...publicNote, title: "What $' and $& mean in sed" })) as typeof fetch

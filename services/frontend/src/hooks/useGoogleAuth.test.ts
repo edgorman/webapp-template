@@ -201,11 +201,24 @@ describe('useGoogleAuth', () => {
     const sessions = { ...fakeSessions(), deleteSession: () => new Promise<void>((resolve) => { cleared = resolve }) }
 
     const { result } = renderHook(() => useGoogleAuth(sessions))
-    act(() => result.current.signOut())
+    act(() => void result.current.signOut())
     expect(result.current.user).not.toBeNull()
 
     await act(async () => cleared())
     expect(result.current.user).toBeNull()
+  })
+
+  it('stays signed in when the cookie could not be cleared', async () => {
+    storeSession(3600)
+    const id = stubGoogle()
+    const sessions = { ...fakeSessions(), deleteSession: vi.fn().mockRejectedValue(new Error('offline')) }
+
+    const { result } = renderHook(() => useGoogleAuth(sessions))
+    await act(() => expect(result.current.signOut()).rejects.toThrow("still signed in"))
+
+    expect(result.current.user).not.toBeNull()
+    expect(sessionStorage.getItem(STORAGE_KEY)).not.toBeNull()
+    expect(id.disableAutoSelect).not.toHaveBeenCalled()
   })
 
   it('signs out and asks for a fresh credential when the session expires', () => {

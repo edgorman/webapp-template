@@ -10,7 +10,7 @@ export interface AppContextValue {
   authError: string | null
   authReady: boolean
   renderSignInButton: (element: HTMLElement) => void
-  signOut: () => void
+  signOut: () => Promise<void>
   theme: Theme
   toggleTheme: () => void
   profile: CurrentUser | null
