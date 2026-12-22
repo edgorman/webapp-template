@@ -23,6 +23,7 @@ jobs:
 
   api-breaking:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - id: marked
         name: Look for a breaking-change marker
