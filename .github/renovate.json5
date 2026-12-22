@@ -179,11 +179,11 @@
       automerge: false,
     },
     {
-      // This registry gives no release dates, so a minimum age would hold its updates for ever.
-      matchPackageNames: [
-        'gcr.io/distroless/**',
+      // Neither base image has a release date Renovate can read, and by default that holds an update for ever.
+      matchDatasources: [
+        'docker',
       ],
-      minimumReleaseAge: null,
+      minimumReleaseAgeBehaviour: 'timestamp-optional',
     },
   ],
 }
