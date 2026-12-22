@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Route, Routes } from 'react-router-dom'
+import { Link, Route, Routes } from 'react-router-dom'
 import type { Api, CurrentUser } from '../lib/api'
 import { note, renderWithApp } from '../testUtils'
 import { NoteEditor } from './NoteEditor'
@@ -57,6 +57,15 @@ describe('NoteEditor', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     expect(updateNote).toHaveBeenCalledWith('note1', { title: 'New', body: 'Body', visibility: 'public' })
+  })
+
+  it('starts a new note empty after editing another', async () => {
+    const api = { getNote: vi.fn().mockResolvedValue(note({ title: 'Old' })) } as unknown as Api
+    renderWithApp(<><Link to="/note/new">New note</Link><Routed /></>, { context: { api, user, profile }, route: '/note/note1/edit', path: '*' })
+    expect(await screen.findByLabelText('Title')).toHaveValue('Old')
+
+    await userEvent.click(screen.getByRole('link', { name: 'New note' }))
+    expect(screen.getByLabelText('Title')).toHaveValue('')
   })
 
   it('refuses to edit somebody else\'s note', async () => {

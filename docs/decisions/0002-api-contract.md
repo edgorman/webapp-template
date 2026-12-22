@@ -22,7 +22,7 @@ The backend and frontend speak REST/JSON. Hand-written routes, types and clients
 - **Wire changes are additive.** A release deploys the backend before the frontend ([6](0006-releases-and-deploys.md)), so for a moment a new backend serves the old bundle.
   - Unknown request fields are ignored.
   - `api-breaking` runs `oasdiff` against `origin/main`'s spec. A deliberate break is marked `!` or `BREAKING CHANGE:`, which skips the check and bumps major.
-- **Only the contract is generated.** Everything behind it (entity, access, repository, handlers, pages, Worker previews, indexes) is ordinary code, with `note` as the example to follow. A generator for whole resources was tried and removed: it was twice the size of the one resource it wrote, and its output couldn't be edited.
+- **Only the contract is generated.** Everything behind it (entity, access, repository, handlers, pages, Worker previews, indexes) is ordinary code, with `note` as the example to follow. There is no generator for whole resources: it would be larger than the one resource it writes, and its output couldn't be edited.
 
 ## Consequences
 

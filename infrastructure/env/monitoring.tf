@@ -129,7 +129,7 @@ resource "google_monitoring_alert_policy" "uptime" {
     content   = <<-EOT
       The uptime check against `${local.service_names[each.key]}`'s `/health` is failing from more
       than one region. Either the Cloud Run service is down or it is answering with something other
-      than the `{"status":"ok",...}` body of the Debug Endpoint Contract.
+      than the `{"status":"ok",...}` body in `docs/decisions/0003-backend.md`.
 
       Start with the Cloud Run revision logs for `${local.service_names[each.key]}`: a failing deploy
       leaves the previous revision serving traffic, so a red check here usually means the running

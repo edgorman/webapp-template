@@ -25,7 +25,7 @@ export default defineConfig({
         plugins: [quickpickle({ todoTags: '', skipTags: '', failTags: '', softFailTags: '' })],
         test: {
           name: 'features',
-          include: ['features/*.feature'],
+          include: ['features/**/*.feature'],
           setupFiles: ['./src/setupTests.ts', './features/steps.ts'],
           // Its build imports a path Node can't resolve and Vite can.
           server: { deps: { inline: ['quickpickle'] } },

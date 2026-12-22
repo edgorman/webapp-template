@@ -17,8 +17,13 @@ function label(value: string): string {
   return value.charAt(0).toUpperCase() + value.slice(1)
 }
 
+// Keyed by note, because React Router keeps one editor mounted between /note/:id/edit and /note/new.
 export function NoteEditor() {
   const { id } = useParams<{ id: string }>()
+  return <Editor key={id ?? ''} id={id} />
+}
+
+function Editor({ id }: { id?: string }) {
   const { api, user, profile, profileError, authError, authReady, renderSignInButton } = useApp()
   const navigate = useNavigate()
   const [state, setState] = useState<State>(id ? { phase: 'loading' } : { phase: 'ready' })
@@ -51,7 +56,8 @@ export function NoteEditor() {
     return (
       <div className="page center-note">
         <p className="text-muted">Sign in to write a note.</p>
-        {authError ? <p role="alert">{authError}</p> : <GoogleSignInButton ready={authReady} onRender={renderSignInButton} />}
+        {authError && <p role="alert">{authError}</p>}
+        <GoogleSignInButton ready={authReady} onRender={renderSignInButton} />
       </div>
     )
   }

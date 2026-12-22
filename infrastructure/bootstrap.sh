@@ -28,6 +28,8 @@ repo_json=$(gh repo view --json owner,name,description,isPrivate)
 owner=$(jq -r .owner.login <<<"$repo_json")
 repo=$(jq -r .name <<<"$repo_json")
 private=$(jq -r .isPrivate <<<"$repo_json")
+# A code owner is a person or a team, so an organization can't be one.
+code_owner=$(gh api user --jq .login)
 echo "Bootstrapping $owner/$repo."
 echo
 
@@ -119,7 +121,7 @@ description=$(jq '.description // ""' <<<"$repo_json") private=$private repo=$re
   { print }
 ' .github/settings.yml >.github/settings.yml.new
 mv .github/settings.yml.new .github/settings.yml
-sed -i.bak -E "s/@[A-Za-z0-9-]+/@$owner/g" .github/CODEOWNERS
+sed -i.bak -E "s/@[A-Za-z0-9-]+/@$code_owner/g" .github/CODEOWNERS
 rm -f .github/CODEOWNERS.bak
 
 echo

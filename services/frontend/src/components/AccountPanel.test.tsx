@@ -15,6 +15,13 @@ const profile: CurrentUser = {
 const site = fakeAppContext().config
 
 describe('AccountPanel', () => {
+  it('still offers the sign-in button after a failed sign-in', () => {
+    const renderSignInButton = vi.fn()
+    renderWithApp(<AccountPanel onClose={() => {}} />, { context: { authError: 'Failed to start your session', renderSignInButton } })
+    expect(screen.getByRole('alert')).toHaveTextContent('Failed to start your session')
+    expect(renderSignInButton).toHaveBeenCalled()
+  })
+
   it('renders neither a version link nor a staging badge when neither is set', () => {
     renderWithApp(<AccountPanel onClose={() => {}} />)
     expect(screen.queryByText('staging')).not.toBeInTheDocument()

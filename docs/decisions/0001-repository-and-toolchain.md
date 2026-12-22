@@ -24,6 +24,7 @@ One repository holds a Go API, a React frontend, an OpenAPI contract, Terraform 
   - **A person merges** majors, and anything in `.github` or `infrastructure`, because those run with production's credentials ([5](0005-ci.md)).
   - A release has to be three days old, or seven for npm. Nobody reads these updates before staging, so the wait is what gives others time to report a malicious one. Security updates don't wait, nor do Docker images without a release date Renovate can read, which includes both base images.
   - It opens one grouped `build(deps):` PR per area: `backend-deps`, `frontend-deps`, `infrastructure-deps` and `ci-deps`.
+  - A Go update moves `go.mod`'s `go` line and `.prototools` together, because `root:go-version-sync` fails otherwise. By default Renovate would leave `go.mod` alone.
   - A pin no package manager covers has a `# renovate:` comment on the line above.
   - Dependabot alerts stay on, because Renovate reads them. Its own pull requests are off.
 

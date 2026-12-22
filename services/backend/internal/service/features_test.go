@@ -43,16 +43,21 @@ func TestEmulatorFeatures(t *testing.T) {
 }
 
 func runFeatures(t *testing.T, stores func() (repository.NoteRepository, repository.UserRepository)) {
-	godog.TestSuite{
-		ScenarioInitializer: func(sc *godog.ScenarioContext) {
-			notes, users := stores()
-			defineSteps(sc, notes, users)
-		},
-		Options: &godog.Options{
-			Format: "progress", Strict: true, TestingT: t,
-			Paths: []string{"../../features"},
-		},
-	}.Run()
+	// Run reports a feature file it can't find or parse only in its status, not to t.
+	status :=
+		godog.TestSuite{
+			ScenarioInitializer: func(sc *godog.ScenarioContext) {
+				notes, users := stores()
+				defineSteps(sc, notes, users)
+			},
+			Options: &godog.Options{
+				Format: "progress", Strict: true, TestingT: t,
+				Paths: []string{"../../features"},
+			},
+		}.Run()
+	if status != 0 {
+		t.Fatalf("godog exited with status %d", status)
+	}
 }
 
 func defineSteps(sc *godog.ScenarioContext, notes repository.NoteRepository, users repository.UserRepository) {

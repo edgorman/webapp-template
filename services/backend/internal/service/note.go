@@ -24,7 +24,7 @@ func noteResponse(x entity.Note, author string) api.Note {
 func (s *Service) writeNote(w http.ResponseWriter, r *http.Request, status int, x entity.Note) {
 	authors, err := s.usernamesFor(r.Context(), []string{x.OwnerID})
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "internal error")
+		s.internalError(w, r, err)
 		return
 	}
 	writeJSON(w, status, noteResponse(x, authors[x.OwnerID]))
@@ -54,7 +54,7 @@ func decodeNoteRequest(w http.ResponseWriter, r *http.Request, x *entity.Note) b
 func (s *Service) requireNotePermission(w http.ResponseWriter, r *http.Request, id string, action entity.Action) (entity.Note, bool) {
 	x, err := s.resources.Notes.Get(r.Context(), id)
 	if err != nil && !errors.Is(err, repository.ErrNotFound) {
-		writeError(w, http.StatusInternalServerError, "internal error")
+		s.internalError(w, r, err)
 		return entity.Note{}, false
 	}
 
@@ -80,7 +80,7 @@ func (s *Service) ListNotes(w http.ResponseWriter, r *http.Request, query api.Li
 
 	found, hasMore, err := s.resources.Notes.List(r.Context(), uidFromContext(r.Context()), params)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "internal error")
+		s.internalError(w, r, err)
 		return
 	}
 
@@ -90,7 +90,7 @@ func (s *Service) ListNotes(w http.ResponseWriter, r *http.Request, query api.Li
 	}
 	authors, err := s.usernamesFor(r.Context(), uids)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "internal error")
+		s.internalError(w, r, err)
 		return
 	}
 
@@ -120,7 +120,7 @@ func (s *Service) CreateNote(w http.ResponseWriter, r *http.Request) {
 
 	created, err := s.resources.Notes.Create(r.Context(), x)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "internal error")
+		s.internalError(w, r, err)
 		return
 	}
 	s.writeNote(w, r, http.StatusCreated, created)
@@ -141,7 +141,7 @@ func (s *Service) UpdateNote(w http.ResponseWriter, r *http.Request, id string) 
 		return
 	}
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "internal error")
+		s.internalError(w, r, err)
 		return
 	}
 	s.writeNote(w, r, http.StatusOK, updated)
@@ -154,7 +154,7 @@ func (s *Service) DeleteNote(w http.ResponseWriter, r *http.Request, id string) 
 	}
 
 	if err := s.resources.Notes.Delete(r.Context(), x.ID); err != nil && !errors.Is(err, repository.ErrNotFound) {
-		writeError(w, http.StatusInternalServerError, "internal error")
+		s.internalError(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

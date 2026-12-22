@@ -125,6 +125,19 @@
       ],
     },
     {
+      // Renovate leaves this line alone by default, and root:go-version-sync needs it to move with .prototools.
+      matchManagers: [
+        'gomod',
+      ],
+      matchDepNames: [
+        'go',
+      ],
+      matchDepTypes: [
+        'golang',
+      ],
+      rangeStrategy: 'bump',
+    },
+    {
       matchPackageNames: [
         'hashicorp/terraform',
       ],

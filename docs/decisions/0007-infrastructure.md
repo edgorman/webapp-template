@@ -7,7 +7,7 @@ Each app needs a staging and a production environment on GCP, plus a frontend on
 ## Decision
 
 - **One GCP project per app.** It holds both environments. Each environment's resources carry its name (`backend-stag`, `backend-prod`).
-  - The project is created by hand and imported.
+  - `bootstrap.sh` creates the project if it doesn't exist, and root imports it.
   - The cost: an environment is isolated by IAM conditions and names, not by a project boundary.
 - **`infrastructure/root`** holds what exists once, or what must outlive an environment:
   - the APIs and the state bucket;
@@ -50,7 +50,7 @@ Each app needs a staging and a production environment on GCP, plus a frontend on
   1. Checks `gh`, `gcloud`, `terraform`, `jq` and `make`, and their sign-ins.
   2. Asks for the project, region, names, domain and alert address. It creates the project and links billing if the project doesn't exist.
   3. Links to the three credentials and reads them: the OAuth client id, a fine-grained PAT (read and write on Variables, Contents, Pull requests, Workflows and Issues) and a Cloudflare token (Workers Scripts edit, plus zone DNS and routes edit with a domain).
-  4. Writes `infrastructure/config/*`, the repository's own name, description and visibility and `is_template: false` in `.github/settings.yml`, and the owner in `CODEOWNERS`.
+  4. Writes `infrastructure/config/*`, the repository's own name, description and visibility and `is_template: false` in `.github/settings.yml`, and the person running it in `CODEOWNERS`, because an organization can't be a code owner.
   5. Runs root's `make init`, which applies with local state through an ignored `backend_override.tf`, then migrates the state into the bucket it created. It skips this when that state is already in the bucket, so a failed run can be repeated.
 
   The first push then deploys staging.
