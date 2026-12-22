@@ -1,8 +1,9 @@
-import { screen } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Link, Route, Routes } from 'react-router-dom'
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import type { Api, CurrentUser } from '../lib/api'
-import { note, renderWithApp } from '../testUtils'
+import { AppContext } from '../context/AppContext'
+import { fakeAppContext, note, renderWithApp } from '../testUtils'
 import { NoteEditor } from './NoteEditor'
 
 const user = { id: 'uid-1', email: 'a@b.com', name: 'Ada' }
@@ -57,6 +58,40 @@ describe('NoteEditor', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     expect(updateNote).toHaveBeenCalledWith('note1', { title: 'New', body: 'Body', visibility: 'public' })
+  })
+
+  describe('when the profile is replaced', () => {
+    const getNote = vi.fn()
+    const editorAs = (current: CurrentUser) => (
+      <MemoryRouter initialEntries={['/note/note1/edit']}>
+        <AppContext.Provider value={fakeAppContext({ api: { getNote } as unknown as Api, user, profile: current })}>
+          <Routed />
+        </AppContext.Provider>
+      </MemoryRouter>
+    )
+    beforeEach(() => getNote.mockReset().mockResolvedValue(note({ title: 'Old' })))
+
+    it('keeps unsaved edits for the same account', async () => {
+      const { rerender } = render(editorAs(profile))
+      const title = await screen.findByLabelText('Title')
+      await userEvent.type(title, ' but edited')
+
+      rerender(editorAs({ ...profile, username: 'renamed' }))
+
+      expect(title).toHaveValue('Old but edited')
+      expect(getNote).toHaveBeenCalledTimes(1)
+    })
+
+    it('checks another account again, and the first one when it returns', async () => {
+      const { rerender } = render(editorAs(profile))
+      await screen.findByLabelText('Title')
+
+      rerender(editorAs({ ...profile, id: 'uid-2', username: 'someone-else' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent("You don't have permission to edit this note.")
+
+      rerender(editorAs(profile))
+      expect(await screen.findByLabelText('Title')).toHaveValue('Old')
+    })
   })
 
   it('starts a new note empty after editing another', async () => {

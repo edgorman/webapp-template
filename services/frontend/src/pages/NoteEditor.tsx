@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { GoogleSignInButton } from '../components/GoogleSignInButton'
 import { useApp } from '../context/AppContext'
@@ -31,14 +31,19 @@ function Editor({ id }: { id?: string }) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  // A rename or a renewed session replaces the profile, and loading again would discard unsaved edits.
+  const loadedFor = useRef<string | null>(null)
+
   useEffect(() => {
-    if (!id || !profile) return
+    if (!id || !profile || loadedFor.current === profile.id) return
+    loadedFor.current = null
     let current = true
     api
       .getNote(id)
       .then((item) => {
         if (!current) return
         if (!isAuthor(profile, item.authorUsername)) return setState({ phase: 'forbidden' })
+        loadedFor.current = profile.id
         setDraft({ title: item.title, body: item.body, visibility: item.visibility })
         setState({ phase: 'ready' })
       })
