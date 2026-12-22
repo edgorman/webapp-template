@@ -70,7 +70,7 @@ The plan job posts its output as a PR comment. Read it:
 
 `build(deps)` PRs come from self-hosted Renovate, grouped per area (`backend-deps`, `frontend-deps`, `infrastructure-deps`, `ci-deps`):
 
-- Go: if the bump moves `go.mod`'s `go` line, `root:go-version-sync` fails. Bump `.prototools` and the `Dockerfile` image in the same PR.
+- Go: if the bump moves `go.mod`'s `go` line, `root:go-version-sync` fails. Bump `.prototools` and the `Dockerfile` image in the same PR. Then run `moon run packages/api:generate` and commit the output: a new Go can compress the spec embedded in `api.gen.go` differently, which fails `api-drift`.
 - `oapi-codegen` (a `go tool` in `go.mod`) or `openapi-typescript` (`packages/api/package.json`): run `moon run packages/api:generate` and commit the output, or `api-drift` fails.
 - Terraform providers: the plan comment is the review. Read it for unexpected changes.
 - A pin carrying a `# renovate:` comment is bumped by Renovate's regex manager; keep the comment on the line above when you edit it.
