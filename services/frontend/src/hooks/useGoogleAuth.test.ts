@@ -181,17 +181,30 @@ describe('useGoogleAuth', () => {
     expect(result.current.error).toBe('Failed to start your session')
   })
 
-  it('ends the session, clears storage and disables auto-select on sign out', () => {
+  it('ends the session, clears storage and disables auto-select on sign out', async () => {
     storeSession(3600)
     const id = stubGoogle()
     const sessions = fakeSessions()
 
     const { result } = renderHook(() => useGoogleAuth(sessions))
-    act(() => result.current.signOut())
+    await act(async () => result.current.signOut())
 
     expect(sessions.deleteSession).toHaveBeenCalled()
     expect(id.disableAutoSelect).toHaveBeenCalled()
     expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull()
+    expect(result.current.user).toBeNull()
+  })
+
+  it('keeps the user until the cookie is cleared, so nothing reloads with the old one', async () => {
+    storeSession(3600)
+    let cleared = () => {}
+    const sessions = { ...fakeSessions(), deleteSession: () => new Promise<void>((resolve) => { cleared = resolve }) }
+
+    const { result } = renderHook(() => useGoogleAuth(sessions))
+    act(() => result.current.signOut())
+    expect(result.current.user).not.toBeNull()
+
+    await act(async () => cleared())
     expect(result.current.user).toBeNull()
   })
 

@@ -9,7 +9,7 @@
 [![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-F38020?logo=cloudflare&logoColor=white)](infrastructure)
 [![moon](https://img.shields.io/badge/moon-2.6-6F53F3)](https://moonrepo.dev)
 
-A GitHub template for a cloud-deployed full-stack web app, from a blog to a small business: a trunk-based monorepo with CI/CD and infrastructure-as-code already wired up, sign-in and profiles, and one example resource (`notes`) generated from the API spec.
+A GitHub template for a cloud-deployed full-stack web app, from a blog to a small business: a trunk-based monorepo with CI/CD and infrastructure-as-code already wired up, sign-in and profiles, and one example resource (`notes`) to copy, with its API types generated from the OpenAPI spec.
 
 **Starting a new project?** Click **Use this template**, then follow [getting started](docs/getting-started.md): `moon run :dev` locally, and `./infrastructure/bootstrap.sh` to deploy. Until you bootstrap, a new repository runs only the PR checks.
 
@@ -21,7 +21,7 @@ flowchart LR
   subgraph cloudflare["Cloudflare"]
     worker["Worker (services/frontend)<br/>SPA, link previews, sitemap,<br/>rate limits"]
   end
-  subgraph gcp["GCP project, per environment"]
+  subgraph gcp["GCP project, holding every environment"]
     backend["Cloud Run: backend-{env}<br/>(services/backend/cmd/backend)"]
     firestore[("Firestore<br/>users, usernames, notes")]
   end
@@ -39,7 +39,7 @@ flowchart LR
 | --- | --- |
 | `services/backend` | Go API (Firestore, Google sign-in), shipped as a container to GCP Cloud Run |
 | `services/frontend` | Vite/React single-page app on a Cloudflare Worker, which is also the API's only ingress |
-| `packages/api` | OpenAPI API contract; `moon run packages/api:generate` writes the Go server interface and the TypeScript types |
+| `packages/api` | OpenAPI contract; `moon run packages/api:generate` writes the Go server interface and the TypeScript types |
 | `infrastructure` | Terraform for the shared root, staging and prod environments (GCP, Cloudflare, GitHub) |
 | `.github` | Workflows and composite actions: PR checks, staging deploy on merge, release PR and promotion to prod |
 | `docs/decisions` | Why things are the way they are |

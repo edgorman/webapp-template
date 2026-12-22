@@ -56,7 +56,7 @@ func (s *Service) GetCurrentUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "internal error")
+		s.internalError(w, r, err)
 		return
 	}
 
@@ -76,7 +76,7 @@ func (s *Service) GetUser(w http.ResponseWriter, r *http.Request, username strin
 		return
 	}
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "internal error")
+		s.internalError(w, r, err)
 		return
 	}
 
@@ -111,7 +111,7 @@ func (s *Service) PutUser(w http.ResponseWriter, r *http.Request) {
 	user, err := s.users.Get(r.Context(), id)
 	created := errors.Is(err, repository.ErrNotFound)
 	if err != nil && !created {
-		writeError(w, http.StatusInternalServerError, "internal error")
+		s.internalError(w, r, err)
 		return
 	}
 	user.ID = id
@@ -127,7 +127,7 @@ func (s *Service) PutUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "internal error")
+		s.internalError(w, r, err)
 		return
 	}
 
@@ -145,17 +145,16 @@ func (s *Service) DeleteUser(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "user not found")
 		return
 	} else if err != nil {
-		writeError(w, http.StatusInternalServerError, "internal error")
+		s.internalError(w, r, err)
 		return
 	}
 
 	if err := s.resources.DeleteOwned(r.Context(), id); err != nil {
-		s.logger().Error("erasing account content failed", "error", err)
-		writeError(w, http.StatusInternalServerError, "internal error")
+		s.internalError(w, r, err)
 		return
 	}
 	if err := s.users.Delete(r.Context(), id); err != nil {
-		writeError(w, http.StatusInternalServerError, "internal error")
+		s.internalError(w, r, err)
 		return
 	}
 

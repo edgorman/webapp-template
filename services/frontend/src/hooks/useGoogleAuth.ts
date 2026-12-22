@@ -174,8 +174,11 @@ export function useGoogleAuth(sessions: SessionApi): UseGoogleAuthResult {
   const signOut = useCallback(() => {
     window.google?.accounts.id.disableAutoSelect()
     clearSession()
-    setSession(null)
-    sessions.deleteSession().catch(() => {})
+    // Pages reload what they show when the user goes, so the cookie has to go first.
+    sessions
+      .deleteSession()
+      .catch(() => {})
+      .finally(() => setSession(null))
   }, [sessions])
 
   const signedIn = useRef(!!restored)

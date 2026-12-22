@@ -30,7 +30,7 @@ The API is small and has one example resource, `notes`. It has to stay safe by d
 - **Health.** `/health` returns `status`, `timestamp`, `environment` and `commit`. The uptime check matches the literal `"status":"ok"`, and the image's `commit` is set by `-ldflags` at build time.
 - **Runtime.**
   - The `http.Server` has explicit timeouts, and drains for 8 seconds on `SIGTERM`, inside Cloud Run's 10.
-  - Logs are JSON with `severity` and `message`, so Cloud Logging parses them.
+  - Logs are JSON with `severity` and `message`, so Cloud Logging parses them. A failed repository call answers `500` with no detail, and its route and cause are logged.
 - **Configuration** is environment variables: `PORT`, `ENVIRONMENT`, `GOOGLE_CLIENT_ID`, `FIRESTORE_DATABASE` (required, see [7](0007-infrastructure.md)) and `DEV_AUTH`.
 
 ## Consequences

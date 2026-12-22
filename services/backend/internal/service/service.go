@@ -86,6 +86,12 @@ func (s *Service) logger() *slog.Logger {
 	return slog.Default()
 }
 
+// internalError hides the cause from the caller and logs it, which is where the 5xx alert points.
+func (s *Service) internalError(w http.ResponseWriter, r *http.Request, err error) {
+	s.logger().Error("request failed", "route", r.Pattern, "error", err)
+	writeError(w, http.StatusInternalServerError, "internal error")
+}
+
 func (s *Service) Handler() http.Handler {
 	mux := http.NewServeMux()
 	api.HandlerWithOptions(s, api.StdHTTPServerOptions{BaseRouter: mux, ErrorHandlerFunc: badRequest})

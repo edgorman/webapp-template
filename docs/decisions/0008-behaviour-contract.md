@@ -2,7 +2,7 @@
 
 ## Context
 
-`openapi.yaml` says what a request looks like, not what the app should do with it. Business rules sat in prose, code and test names, so nobody could review them in one place, and an agent could change one without anybody noticing.
+`openapi.yaml` says what a request looks like, not what the app should do with it. Business rules left in prose, code and test names can't be reviewed in one place, and an agent can change one without anybody noticing.
 
 ## Decision
 
@@ -17,13 +17,13 @@
   | Go | [godog](https://github.com/cucumber/godog), from `go test` | `features_test.go`, beside the code it calls |
   | TypeScript | [QuickPickle](https://github.com/dnotes/quickpickle), a Vitest plugin | `features/steps.ts` |
 
-- **Every scenario runs.** An undefined step fails, and no tag skips a scenario: QuickPickle's `@skip`, `@todo` and similar tags are turned off in `vite.config.ts`, because adding one would get past the check below.
+- **Every scenario runs.** An undefined step or a file that doesn't parse fails, and no tag skips a scenario: QuickPickle's `@skip`, `@todo` and similar tags are turned off in `vite.config.ts`, because adding one would get past the check below.
 - **The backend's scenarios run against the in-memory fakes and the Firestore emulator.** A rule the Firestore adapter enforces, such as a unique username, has its own copy in the fakes, so passing there proves nothing about the real one.
 - **They live inside the service.** Go's test cache doesn't watch files outside the module, so a changed scenario in `packages/` would report the previous result.
 - **Changing a rule is marked.** The required `behaviour-change` check fails when a pull request edits or removes a line in any `services/*/features` or `features_test.go`, unless its body has a `Behaviour-Change:` line saying which rule changes and why. Adding lines is free, and so is realigning a table.
   - It makes a change visible, not impossible: agents open pull requests as the owner and can write the line themselves. They ask first. The folders also need a code owner's approval ([5](0005-ci.md)).
   - It doesn't notice a line added inside an existing scenario, or a rule broken in code that no scenario covers.
-- **Prose specification frameworks were not adopted** (OpenSpec, Spec Kit). Nothing checks their specifications against the code.
+- **Prose specification frameworks aren't used** (OpenSpec, Spec Kit). Nothing checks their specifications against the code.
 
 ## Consequences
 

@@ -130,7 +130,8 @@ export function AccountPanel({ onClose }: Props) {
         ) : (
           <>
             <p className="text-muted">Sign in to write and manage what you publish.</p>
-            {authError ? <p role="alert">{authError}</p> : <GoogleSignInButton ready={authReady} onRender={renderSignInButton} />}
+            {authError && <p role="alert">{authError}</p>}
+            <GoogleSignInButton ready={authReady} onRender={renderSignInButton} />
           </>
         )}
 

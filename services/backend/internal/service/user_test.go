@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -673,6 +674,25 @@ func TestDeleteUser_RetryFinishesAPartialErasure(t *testing.T) {
 
 	f.deleteAccount(t, http.StatusNoContent)
 	f.assertErased(t)
+}
+
+func TestInternalError_LogsTheCauseAndHidesIt(t *testing.T) {
+	var logs bytes.Buffer
+	notes := newFakeNoteRepository()
+	notes.deleteOwnedErr = errors.New("firestore unavailable")
+	users := newFakeUserRepository()
+	users.seed(entity.User{ID: "caller", Username: "otter"})
+	s := New(Config{Logger: slog.New(slog.NewTextHandler(&logs, nil))}, repository.Repositories{Notes: notes}, users, fakeVerifier{})
+
+	rec := httptest.NewRecorder()
+	routed(s).ServeHTTP(rec, selfHTTPRequest(http.MethodDelete, "caller", nil))
+
+	if got := decodeAPIError(t, rec).Error; rec.Code != http.StatusInternalServerError || got != "internal error" {
+		t.Errorf("got %d %q, want 500 with no cause", rec.Code, got)
+	}
+	if got := logs.String(); !strings.Contains(got, "firestore unavailable") || !strings.Contains(got, `route="DELETE /users/me"`) {
+		t.Errorf("logs = %q, want the route and the cause", got)
+	}
 }
 
 func TestPutUser_RejectsOversizedBody(t *testing.T) {

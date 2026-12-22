@@ -55,6 +55,7 @@ In a Claude Code cloud session, `.claude/hooks/session-start.sh` installs the to
 - Never rebuild for production; promote the commit's artifact ([6](docs/decisions/0006-releases-and-deploys.md)).
 - Keep manifests with their code, never at the repository root ([1](docs/decisions/0001-repository-and-toolchain.md)).
 - Never add a `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md`. Any one of them makes Claude Code ignore this file.
+- Docs and comments describe the repository as it is, never how it was or what a change did.
 - Comments state only what the code can't, in a line, and cite a record where one applies. A new decision gets a short record, and a changed decision is edited in its record.
 
 ## Pull requests

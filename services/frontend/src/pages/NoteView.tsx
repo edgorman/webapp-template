@@ -24,14 +24,15 @@ function Message({ children, alert }: { children: string; alert?: boolean }) {
 
 export function NoteView() {
   const { id } = useParams<{ id: string }>()
-  const { api, profile } = useApp()
-  const [loaded, setLoaded] = useState<{ id: string; state: State } | null>(null)
-  const state: State = loaded && loaded.id === id ? loaded.state : { phase: 'loading' }
+  const { api, user, profile } = useApp()
+  const uid = user?.id
+  const [loaded, setLoaded] = useState<{ id: string; uid?: string; state: State } | null>(null)
+  const state: State = loaded && loaded.id === id && loaded.uid === uid ? loaded.state : { phase: 'loading' }
 
   useEffect(() => {
     if (!id) return
     let current = true
-    const settle = (next: State) => current && setLoaded({ id, state: next })
+    const settle = (next: State) => current && setLoaded({ id, uid, state: next })
     api
       .getNote(id)
       .then((item) => settle({ phase: 'ready', item }))
@@ -42,7 +43,7 @@ export function NoteView() {
     return () => {
       current = false
     }
-  }, [api, id])
+  }, [api, id, uid])
 
   if (state.phase === 'loading') return <Message>Loading…</Message>
   if (state.phase === 'not-found') return <Message alert>Note not found.</Message>

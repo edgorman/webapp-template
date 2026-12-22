@@ -78,7 +78,8 @@ runs:
           -input=false \
           -detailed-exitcode \
           -out=tfplan.binary || code=$?
-        [ "$code" -le 2 ] || exit "$code"
+        # 0 is no changes and 2 is changes. A failed plan is 1, and still writes a plan file.
+        case "$code" in 0 | 2) ;; *) exit "$code" ;; esac
         echo "changes=$([ "$code" -eq 2 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
         terraform show -no-color tfplan.binary > tfplan.txt
 
