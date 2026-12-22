@@ -29,12 +29,36 @@ runs:
         terraform_version: ${{ steps.terraform-version.outputs.version }}
         terraform_wrapper: false
 
-    - name: Terraform Init
+    - id: init
+      name: Terraform Init
       shell: bash
       working-directory: ${{ inputs.terraform_directory }}
+      env:
+        BACKEND_CONFIG: ${{ github.workspace }}/${{ inputs.config_directory }}/terraform.tfbackend
       run: |
-        terraform init \
-          -backend-config="${{ github.workspace }}/${{ inputs.config_directory }}/terraform.tfbackend"
+        # Init writes the state's lock and an empty state when the state doesn't exist yet, which the
+        # read-only plan identity can't do. A stack with no state is planned from an empty local one.
+        bucket=$(sed -n 's/^bucket *= *"\(.*\)"/\1/p' "$BACKEND_CONFIG")
+        prefix=$(sed -n 's/^prefix *= *"\(.*\)"/\1/p' "$BACKEND_CONFIG")
+        code=$(curl -s -o /dev/null -w '%{http_code}' \
+          -H "Authorization: Bearer $(gcloud auth print-access-token)" \
+          "https://storage.googleapis.com/storage/v1/b/$bucket/o/${prefix//\//%2F}%2Fdefault.tfstate")
+        case "$code" in
+          200)
+            echo "fresh=false" >> "$GITHUB_OUTPUT"
+            terraform init -backend-config="$BACKEND_CONFIG"
+            ;;
+          404)
+            echo "fresh=true" >> "$GITHUB_OUTPUT"
+            echo "No state at gs://$bucket/$prefix yet; planning from an empty one."
+            printf 'terraform {\n  backend "local" {}\n}\n' > backend_override.tf
+            terraform init -reconfigure -input=false
+            ;;
+          *)
+            echo "::error::Looking for the state at gs://$bucket/$prefix returned HTTP $code."
+            exit 1
+            ;;
+        esac
 
     - name: Terraform Plan
       id: plan
@@ -61,14 +85,35 @@ runs:
       env:
         CONFIG_DIRECTORY: ${{ inputs.config_directory }}
         TERRAFORM_DIRECTORY: ${{ inputs.terraform_directory }}
+        CHANGES: ${{ steps.plan.outputs.changes }}
+        FRESH: ${{ steps.init.outputs.fresh }}
+        HEAD_REF: ${{ github.head_ref }}
         ACTOR: ${{ github.actor }}
         EVENT_NAME: ${{ github.event_name }}
         WORKFLOW: ${{ github.workflow }}
       run: |
         environment="$(basename "$CONFIG_DIRECTORY")"
+        # Prod is applied on the release pull request only ([5](docs/decisions/0005-ci.md)).
+        preview=false
+        if [ "$environment" = prod ] && [[ "$HEAD_REF" != release-please--* ]]; then preview=true; fi
         {
           echo "### Terraform Plan for \`$environment\` Environment"
           echo
+          if [ "$FRESH" = true ]; then
+            echo '> This stack has no state yet, so the plan starts from nothing.'
+            echo
+          fi
+          if [ "$CHANGES" = true ] && [ "$preview" = true ]; then
+            echo '> [!NOTE]'
+            echo '> **Preview only.** Prod is applied on the release pull request, so `/apply` here does not apply this plan.'
+            echo
+          elif [ "$CHANGES" = true ]; then
+            echo '> [!IMPORTANT]'
+            echo '> **This plan has not been applied yet.** The `infrastructure / applied` check blocks merging until it is.'
+            echo '> An admin or maintainer applies it by commenting exactly `/apply` on this pull request.'
+            echo '> This comment is not updated after an apply; the check shows the current state.'
+            echo
+          fi
           echo '<details>'
           echo '<summary>Show Plan</summary>'
           echo
@@ -85,7 +130,7 @@ runs:
         echo "path=$RUNNER_TEMP/plan-comment-$environment.md" >> "$GITHUB_OUTPUT"
 
     - name: Post Terraform Plan Comment
-      uses: marocchino/sticky-pull-request-comment@5770ad5eb8f42dd2c4f34da00c94c5381e49af88 # v3.0.5
+      uses: marocchino/sticky-pull-request-comment@c3e6139e1aa911ef0265c0fbefdcf036f68acdfe # v4.0.2
       with:
         header: terraform-${{ steps.comment.outputs.environment }}
         path: ${{ steps.comment.outputs.path }}

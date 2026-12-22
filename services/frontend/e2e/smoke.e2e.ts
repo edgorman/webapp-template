@@ -40,6 +40,12 @@ test('/robots.txt and /sitemap.xml answer', async ({ page, request }) => {
   expect(xml).toContain('<loc>')
 })
 
+test('the deployment is marked noindex outside production', async ({ request }) => {
+  const response = await request.get('/')
+  expect(response.ok()).toBe(true)
+  expect(response.headers()['x-robots-tag']).toBe('noindex')
+})
+
 test('/api reaches the private backend through the Worker', async ({ request }) => {
   const response = await request.get('/api/health')
   expect(response.ok()).toBe(true)

@@ -2,9 +2,10 @@
   $schema: 'https://docs.renovatebot.com/renovate-schema.json',
   extends: [
     'config:recommended',
+    // config:recommended sets chore and fix through packageRules, which a top-level semanticCommitType can't override.
+    ':semanticCommitTypeAll(build)',
   ],
   semanticCommits: 'enabled',
-  semanticCommitType: 'build',
   semanticCommitScope: 'deps',
   dependencyDashboard: {
     enabled: true,
@@ -38,6 +39,13 @@
     },
   ],
   packageRules: [
+    {
+      // The regex manager above already reads .prototools, and this one can't see its terraform pin.
+      matchManagers: [
+        'proto',
+      ],
+      enabled: false,
+    },
     {
       matchManagers: [
         'custom.regex',

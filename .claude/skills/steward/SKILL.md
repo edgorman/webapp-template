@@ -22,7 +22,7 @@ moon ci --base origin/main packages/api:breaking
 
 ## Required checks
 
-Three checks are required (`.github/settings.yml`): `pull-request / required`, the last job of `.github/workflows/reusable-pull-request.yaml`, and `conventions / pr-title` and `conventions / api-breaking` from `.github/workflows/reusable-conventions.yaml`. `required` fails only when a job before it (`lint-check`, `test`, `api-drift`, `infrastructure-*`) failed or was cancelled; a job its `if:` skips reports "skipped", which counts as passing. Read the failing job's own log, not `required`'s.
+Four checks are required (`.github/settings.yml`): `pull-request / required`, the last job of `.github/workflows/reusable-pull-request.yaml`, `infrastructure / applied`, and `conventions / pr-title` and `conventions / api-breaking` from `.github/workflows/reusable-conventions.yaml`. `required` fails only when a job before it (`lint-check`, `test`, `api-drift`, `infrastructure-*`) failed or was cancelled; a job its `if:` skips reports "skipped", which counts as passing. Read the failing job's own log, not `required`'s.
 
 | Check | What a failure means | Fix |
 |---|---|---|
@@ -70,7 +70,7 @@ The plan job posts its output as a PR comment. Read it:
 
 `build(deps)` PRs come from self-hosted Renovate, grouped per area (`backend-deps`, `frontend-deps`, `infrastructure-deps`, `ci-deps`):
 
-- Go: if the bump moves `go.mod`'s `go` line, `root:go-version-sync` fails. Bump `.prototools` and the `Dockerfile` image in the same PR.
+- Go: if the bump moves `go.mod`'s `go` line, `root:go-version-sync` fails. Bump `.prototools` and the `Dockerfile` image in the same PR. Then run `moon run packages/api:generate` and commit the output: a new Go can compress the spec embedded in `api.gen.go` differently, which fails `api-drift`.
 - `oapi-codegen` (a `go tool` in `go.mod`) or `openapi-typescript` (`packages/api/package.json`): run `moon run packages/api:generate` and commit the output, or `api-drift` fails.
 - Terraform providers: the plan comment is the review. Read it for unexpected changes.
 - A pin carrying a `# renovate:` comment is bumped by Renovate's regex manager; keep the comment on the line above when you edit it.
