@@ -184,5 +184,38 @@
       ],
       enabled: false,
     },
+    {
+      // GitHub squash-merges these once the required checks pass; majors wait for a person
+      // (docs/decisions/0001-repository-and-toolchain.md).
+      matchUpdateTypes: [
+        'minor',
+        'patch',
+        'pin',
+        'digest',
+      ],
+      automerge: true,
+      automergeStrategy: 'squash',
+    },
+    {
+      // Most malicious npm releases are pulled within days.
+      matchDatasources: [
+        'npm',
+      ],
+      minimumReleaseAge: '3 days',
+    },
+    {
+      // A provider bump can change live infrastructure, so its plan needs reading.
+      matchManagers: [
+        'terraform',
+      ],
+      automerge: false,
+    },
+    {
+      // The template's deploy workflows aren't run by a pull request's checks.
+      matchDatasources: [
+        'git-refs',
+      ],
+      automerge: false,
+    },
   ],
 }

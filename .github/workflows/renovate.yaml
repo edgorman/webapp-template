@@ -2,7 +2,8 @@ name: 'Renovate'
 
 on:
   schedule:
-    - cron: '37 3 * * 1'
+    # Hourly on Monday mornings: each merge puts the other pull requests behind main until the next run.
+    - cron: '37 3-12 * * 1'
   workflow_dispatch:
 
 concurrency:
@@ -16,4 +17,4 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: ./.github/workflows/reusable-renovate.yaml
+    uses: $/.github/workflows/reusable-renovate.yaml
