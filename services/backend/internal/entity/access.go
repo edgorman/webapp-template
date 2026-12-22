@@ -2,6 +2,8 @@ package entity
 
 type Resource string
 
+const ResourceNote Resource = "note"
+
 type Action string
 
 const (
@@ -17,6 +19,16 @@ const (
 	AccessPublic Access = "public"
 	AccessOwner  Access = "owner"
 )
+
+// A pair missing from the table is refused.
+var policy = map[Resource]map[Action]Access{
+	ResourceNote: {
+		ActionRead:   AccessPublic,
+		ActionCreate: AccessOwner,
+		ActionUpdate: AccessOwner,
+		ActionDelete: AccessOwner,
+	},
+}
 
 type Permission struct {
 	Resource Resource

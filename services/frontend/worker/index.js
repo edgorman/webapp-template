@@ -1,4 +1,8 @@
-import { resources } from '../src/gen/worker-resources.js'
+// The resources with a page of their own, and the fields their link previews and sitemap entries use.
+// `listed` means anyone may list it, so its public entries belong in the sitemap.
+const resources = [
+  { segment: 'note', collection: 'notes', title: 'title', summary: 'body', visibility: 'visibility', listed: true },
+]
 
 const SITEMAP_MAX_PAGES = 50
 // GET /<collection> caps a page at 50.

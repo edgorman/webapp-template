@@ -42,7 +42,6 @@ paths:
   /notes:
     get:
       operationId: listNotes
-      x-access: public
       summary: One page of the notes the caller may read, newest first.
       description: |
         Anonymous callers see public notes; a signed-in caller also sees their own. A caller
@@ -75,7 +74,6 @@ paths:
         default: { $ref: '#/components/responses/Error' }
     post:
       operationId: createNote
-      x-access: owner
       summary: Make a new note owned by the caller.
       security:
         - bearerAuth: []
@@ -98,7 +96,6 @@ paths:
         schema: { type: string }
     get:
       operationId: getNote
-      x-access: public
       summary: A single note, provided the caller may read it.
       description: A note the caller may not read is a 404, never a 403, so a refusal does not confirm it exists.
       security:
@@ -115,7 +112,6 @@ paths:
         default: { $ref: '#/components/responses/Error' }
     put:
       operationId: updateNote
-      x-access: owner
       summary: Replace a note's client-settable fields. Only the owner may.
       security:
         - bearerAuth: []
@@ -131,7 +127,6 @@ paths:
         default: { $ref: '#/components/responses/Error' }
     delete:
       operationId: deleteNote
-      x-access: owner
       summary: Remove a note. Only the owner may.
       security:
         - bearerAuth: []
@@ -265,13 +260,6 @@ components:
 
     Note:
       type: object
-      x-resource:
-        collection: notes
-        request: NoteRequest
-        page: NotePage
-        title: title
-        summary: body
-        visibility: visibility
       description: |
         A note as a client sees it. It is the wire shape, not the stored entity: `authorUsername` is
         resolved on read and the owner's uid, which is never public, has no field here.
@@ -306,8 +294,8 @@ components:
         decided by the server, so none of them are here.
       required: [title, body, visibility]
       properties:
-        title: { type: string, maxLength: 200, x-trim: true }
-        body: { type: string, maxLength: 100000, x-multiline: true }
+        title: { type: string, maxLength: 200 }
+        body: { type: string, maxLength: 100000 }
         visibility: { $ref: '#/components/schemas/Visibility' }
 
     User:

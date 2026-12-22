@@ -2,5 +2,3 @@
 
 .claude/settings.local.json
 
-# The template checkout reusable workflows make (docs/decisions/0005-ci.md).
-.template/

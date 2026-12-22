@@ -39,26 +39,3 @@ tasks:
     command: 'npm run dev'
     deps: ['install']
     preset: 'server'
-  publish:
-    command: 'noop'
-    inputs:
-      - '@group(sources)'
-      - '@group(configs)'
-      - '/.github/actions/frontend-artifact/**/*'
-      - '/.github/actions/frontend-build/**/*'
-      - '/.github/actions/frontend-node/**/*'
-      - '/.github/actions/frontend-publish/**/*'
-    options:
-      cache: false
-
-  scan:
-    command: 'noop'
-    inputs:
-      - '@group(configs)'
-      - 'project://packages/api'
-      - '/.prototools'
-      - '/.github/actions/frontend-node/**/*'
-      - '/.github/workflows/security.yaml'
-      - '/.github/scripts/advisory.sh'
-    options:
-      cache: false

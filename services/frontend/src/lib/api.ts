@@ -1,14 +1,23 @@
 import createClient from 'openapi-fetch'
 import type { components, paths } from '../gen/schema'
-import { resourceApi } from '../gen/resources'
-
-export * from '../gen/resources'
 
 type Schemas = components['schemas']
 
 export type User = Schemas['User']
 export type CurrentUser = Schemas['CurrentUser']
 export type UpdateCurrentUserRequest = Schemas['UpdateCurrentUserRequest']
+
+export type Visibility = Schemas['Visibility']
+export const visibilityValues: Visibility[] = ['public', 'private']
+
+export type Note = Schemas['Note']
+export type NoteRequest = Schemas['NoteRequest']
+export type NotePage = Schemas['NotePage']
+export type ListNotesParams = NonNullable<paths['/notes']['get']['parameters']['query']>
+
+export function notePath(note: Pick<Note, 'id'>): string {
+  return `/note/${encodeURIComponent(note.id)}`
+}
 
 export class ApiError extends Error {
   status: number
@@ -59,7 +68,12 @@ export function createApi(baseUrl: string, onUnauthorized?: () => boolean) {
   }
 
   return {
-    ...resourceApi(client, ok),
+    listNotes: (params?: ListNotesParams) => ok(client.GET('/notes', { params: { query: params } })),
+    getNote: (id: string) => ok(client.GET('/notes/{id}', { params: { path: { id } } })),
+    createNote: (body: NoteRequest) => ok(client.POST('/notes', { body })),
+    updateNote: (id: string, body: NoteRequest) =>
+      ok(client.PUT('/notes/{id}', { params: { path: { id } }, body })),
+    deleteNote: (id: string) => ok<void>(client.DELETE('/notes/{id}', { params: { path: { id } } })),
 
     createSession: (body: { idToken: string }) => ok(client.POST('/session', { body })),
     deleteSession: () => ok<void>(client.DELETE('/session')),

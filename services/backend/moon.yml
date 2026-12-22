@@ -42,35 +42,3 @@ tasks:
     env:
       FIRESTORE_DATABASE: 'stag'
     preset: 'server'
-  publish:
-    command: 'noop'
-    inputs:
-      - '@group(sources)'
-      - 'Dockerfile'
-      - '.dockerignore'
-      - '/.github/actions/backend-deploy/**/*'
-      - '/.github/actions/backend-cloudrun-deploy/**/*'
-    options:
-      cache: false
-
-  scan-go:
-    command: 'noop'
-    inputs:
-      - '@group(sources)'
-      - 'project://packages/api'
-      - '/.prototools'
-      - '/.github/workflows/security.yaml'
-      - '/.github/scripts/advisory.sh'
-    options:
-      cache: false
-
-  scan-image:
-    command: 'noop'
-    inputs:
-      - '@group(sources)'
-      - 'Dockerfile'
-      - '.dockerignore'
-      - '/.github/workflows/security.yaml'
-      - '/.github/scripts/advisory.sh'
-    options:
-      cache: false

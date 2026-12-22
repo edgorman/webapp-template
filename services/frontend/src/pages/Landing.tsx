@@ -1,5 +1,5 @@
 import { PageMeta } from '../components/PageMeta'
-import { NoteFeed } from '../gen/pages/NoteFeed'
+import { NoteFeed } from './NoteFeed'
 
 export function Landing() {
   return (

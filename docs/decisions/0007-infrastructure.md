@@ -15,7 +15,7 @@ Each app needs a staging and a production environment on GCP, plus a frontend on
   - the Firestore databases;
   - Workload Identity Federation, Secret Manager and the Actions variables;
   - the Cloudflare Workers and their domains. An environment without a hostname is served at its `workers.dev` address.
-- **`infrastructure/env`** is applied once per environment (`config/stag`, `config/prod`). It holds each service's runtime account, Cloud Run service, Firestore indexes (from the generated `firestore_indexes.auto.tfvars.json`, [2](0002-api-contract.md)) and monitoring.
+- **`infrastructure/env`** is applied once per environment (`config/stag`, `config/prod`). It holds each service's runtime account, Cloud Run service, Firestore indexes and monitoring.
 - **One Firestore database per environment, named after it** (`stag`, `prod`). None is `(default)`, so nothing reaches a database by accident.
   - Each database has `prevent_destroy`, delete protection and point-in-time recovery.
   - Prod's is created first, because only a project's first database gets the free tier.
@@ -29,7 +29,7 @@ Each app needs a staging and a production environment on GCP, plus a frontend on
   - Rotating it is `terraform apply -replace=google_service_account_key.worker` through CI, followed by a frontend deploy.
 - **Three CI identities, all through Workload Identity Federation** limited to this repository:
   - `github-plan`: viewer and security reviewer, for any workflow.
-  - `github-deploy`: applies and deploys, only from `push-commit`, `push-release`, `promote-release` and `apply-infrastructure` on `main`, matched on the caller's `workflow_ref` ([5](0005-ci.md)).
+  - `github-deploy`: applies and deploys, only from `push-commit`, `promote-release` and `apply-infrastructure` on `main`, matched on `workflow_ref` ([5](0005-ci.md)).
     - `apply-infrastructure` runs on a comment, with the pull request's commit checked out. An admin's `/apply` therefore runs that commit's Terraform with `github-deploy` and the stored tokens, so review a pull request's Terraform before applying it.
   - `github-renovate`: only `renovate.yaml` on `main`, and only for the PAT.
 - **Secrets.** The GitHub PAT and the Cloudflare API token are passed once at bootstrap, then live in Secret Manager and are read by `github-deploy` (and `github-renovate` for the PAT). Terraform writes them with write-only arguments, so they never reach the state that `github-plan` reads. Rotating one is `gcloud secrets versions add`. Root writes the rest of what the workflows need as Actions variables, including each environment's frontend URL (`STAGING_URL`, `PRODUCTION_URL`), which the smoke test targets.
@@ -52,7 +52,6 @@ Each app needs a staging and a production environment on GCP, plus a frontend on
   2. Asks for the project, region, names, domain and alert address. It creates the project and links billing if the project doesn't exist.
   3. Links to the three credentials and reads them: the OAuth client id, a fine-grained PAT (read and write on Variables, Contents, Pull requests, Workflows, Issues and Commit statuses) and a Cloudflare token (Workers Scripts edit, plus zone DNS and routes edit with a domain).
   4. Writes `infrastructure/config/*`, the repository's own name, description and visibility and `is_template: false` in `.github/settings.yml`, and the owner in `CODEOWNERS`.
-  5. Points the workflows at the template it was made from ([5](0005-ci.md)).
-  6. Runs root's `make init`, which applies with local state through an ignored `backend_override.tf`, then migrates the state into the bucket it created. It skips this when that state is already in the bucket, so a failed run can be repeated.
+  5. Runs root's `make init`, which applies with local state through an ignored `backend_override.tf`, then migrates the state into the bucket it created. It skips this when that state is already in the bucket, so a failed run can be repeated.
 
   The first push then deploys staging.

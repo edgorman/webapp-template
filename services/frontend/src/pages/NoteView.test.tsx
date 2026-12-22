@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react'
 import { ApiError, type Api, type CurrentUser } from '../lib/api'
 import { note, renderWithApp } from '../testUtils'
-import { NoteView } from '../gen/pages/NoteView'
+import { NoteView } from './NoteView'
 
 const profile: CurrentUser = {
   id: 'uid-1',

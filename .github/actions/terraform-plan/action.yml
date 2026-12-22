@@ -36,6 +36,8 @@ runs:
       env:
         BACKEND_CONFIG: ${{ github.workspace }}/${{ inputs.config_directory }}/terraform.tfbackend
       run: |
+        # stag and prod are planned in turn from the same directory, so nothing may carry over.
+        rm -f backend_override.tf
         # Init writes the state's lock and an empty state when the state doesn't exist yet, which the
         # read-only plan identity can't do. A stack with no state is planned from an empty local one.
         bucket=$(sed -n 's/^bucket *= *"\(.*\)"/\1/p' "$BACKEND_CONFIG")
@@ -46,7 +48,7 @@ runs:
         case "$code" in
           200)
             echo "fresh=false" >> "$GITHUB_OUTPUT"
-            terraform init -backend-config="$BACKEND_CONFIG"
+            terraform init -reconfigure -input=false -backend-config="$BACKEND_CONFIG"
             ;;
           404)
             echo "fresh=true" >> "$GITHUB_OUTPUT"
@@ -64,10 +66,12 @@ runs:
       id: plan
       shell: bash
       working-directory: ${{ inputs.terraform_directory }}
+      env:
+        VAR_FILE: ${{ github.workspace }}/${{ inputs.config_directory }}/terraform.tfvars
       run: |
         code=0
         terraform plan \
-          -var-file="${{ github.workspace }}/${{ inputs.config_directory }}/terraform.tfvars" \
+          -var-file="$VAR_FILE" \
           -refresh=false \
           -lock=false \
           -no-color \

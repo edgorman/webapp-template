@@ -2,3 +2,5 @@ $schema: '../cache/schemas/tasks.json'
 
 implicitInputs:
   - 'moon.yml'
+  # A tool bump reruns everything (docs/decisions/0001-repository-and-toolchain.md).
+  - '/.prototools'
