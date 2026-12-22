@@ -112,12 +112,10 @@ jobs:
       - name: Deploy to staging
         run: gcloud run deploy "$SERVICE-stag" --image="$IMAGE" --region="$REGION" --project="$PROJECT" --quiet
 
-  services-frontend:
+  # Runs the npm packages' own code, so it gets no credentials (docs/decisions/0006-releases-and-deploys.md).
+  frontend-build:
     needs: setup
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -128,6 +126,29 @@ jobs:
         env:
           VITE_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
         run: npm ci && npm run build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: frontend
+          path: services/frontend/dist
+          if-no-files-found: error
+          include-hidden-files: true
+          # Lets the whole run be re-run.
+          overwrite: true
+
+  services-frontend:
+    needs: frontend-build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: frontend
+          path: services/frontend/dist
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
         with:

@@ -36,7 +36,17 @@ The script then:
 1. Writes `infrastructure/config/*`, `.github/settings.yml` and `CODEOWNERS`.
 2. Applies `infrastructure/root` with local state, then moves the state into the bucket it created ([7](decisions/0007-infrastructure.md)).
 
-Commit and push the result with `git add -u`, as the script prints. Everything it writes is already tracked, so a file you saved a token in stays out of the commit. The push applies staging's infrastructure, deploys both services and runs the smoke test. Install the [Settings app](https://github.com/apps/settings) so `.github/settings.yml` protects `main`. On a private repository that needs a paid GitHub plan ([5](decisions/0005-ci.md)).
+Commit and push the result with `git add -u`, as the script prints. Everything it writes is already tracked, so a file you saved a token in stays out of the commit. The push applies staging's infrastructure, deploys both services and runs the smoke test. On a private repository, protecting `main` needs a paid GitHub plan ([5](decisions/0005-ci.md)).
+
+Then install three GitHub apps, choosing **Only select repositories** and this repository each time:
+
+| App | What it does |
+| --- | --- |
+| [Settings](https://github.com/apps/settings) | Applies `.github/settings.yml`, which protects `main` |
+| [Renovate](https://github.com/apps/renovate) | Opens dependency updates ([1](decisions/0001-repository-and-toolchain.md)) |
+| [Renovate Approve](https://github.com/apps/renovate-approve) | Approves the updates Renovate may merge by itself |
+
+Every pull request needs an approval from someone other than its author. Working alone, merge your own with the admin override. When someone joins, give them write access and add a second person to `.github/CODEOWNERS`.
 
 ## 3. Ship to production
 
