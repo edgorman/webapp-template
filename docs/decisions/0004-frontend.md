@@ -15,6 +15,7 @@ The frontend is a single-page app that has to serve every environment from one b
 - **Rate limits are the Worker's** ratelimit bindings in `wrangler.jsonc`:
   - `IP_LIMITER`: 120 requests a minute per `CF-Connecting-IP`.
   - `CALLER_LIMITER`: 40 a minute per credential, keyed by a hash of the cookie or `Authorization`.
+  - They cover `/api/*` and `/sitemap.xml`, which reads every public item.
   - Keys carry the hostname, so staging and production count apart.
   - Counts are per Cloudflare location and eventually consistent. A refusal is a `429` with `Retry-After: 60`, and it never reaches Cloud Run.
   - Opening `/note/:id` counts too, because its link preview is a backend read. Over the limit, the page is served without the preview.

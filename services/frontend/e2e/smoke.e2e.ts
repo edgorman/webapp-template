@@ -2,14 +2,19 @@ import { expect, test } from '@playwright/test'
 
 const feedRows = (page: import('@playwright/test').Page) => page.locator('a.feed-row')
 
+// isVisible() doesn't wait, so a test that skips on an empty feed has to wait for it first.
+const feedLoaded = (page: import('@playwright/test').Page) =>
+  expect(feedRows(page).first().or(page.getByText(/No notes yet/))).toBeVisible()
+
 test('the feed loads', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Recent notes' })).toBeVisible()
-  await expect(feedRows(page).first().or(page.getByText(/No notes yet/))).toBeVisible()
+  await feedLoaded(page)
 })
 
 test('opening a note renders it', async ({ page }) => {
   await page.goto('/')
+  await feedLoaded(page)
   const first = feedRows(page).first()
   test.skip(!(await first.isVisible()), 'no public notes on this deployment')
   const title = (await first.locator('.feed-title').textContent()) ?? ''

@@ -37,7 +37,7 @@ async function route(request, env, url, config, prod) {
       : 'User-agent: *\nDisallow: /\n'
     return new Response(body, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } })
   }
-  if (url.pathname === '/sitemap.xml') return sitemap(env, config, url)
+  if (url.pathname === '/sitemap.xml') return (await rateLimited(request, env, url)) ?? sitemap(env, config, url)
   if (request.method === 'GET') {
     for (const resource of resources) {
       const id = new RegExp(`^/${resource.segment}/([^/]+)/?$`).exec(url.pathname)?.[1]
@@ -289,5 +289,6 @@ function escapeHtml(value) {
 function excerpt(body, max = 160) {
   const plain = body.replace(/\s+/g, ' ').trim()
   if (plain.length <= max) return plain
-  return `${plain.slice(0, max - 1).trimEnd()}…`
+  // The cut may fall inside an emoji, leaving half of it.
+  return `${plain.slice(0, max - 1).replace(/[\uD800-\uDBFF]$/, '').trimEnd()}…`
 }

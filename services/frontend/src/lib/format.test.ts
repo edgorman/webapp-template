@@ -20,4 +20,9 @@ describe('snippetFrom', () => {
     expect(snippet).toHaveLength(10)
     expect(snippet.endsWith('…')).toBe(true)
   })
+
+  it('never cuts an emoji in half', () => {
+    expect(snippetFrom('aaaa😀aaaa', 6)).toBe('aaaa…')
+    expect(snippetFrom('aaaa😀aaaa', 7)).toBe('aaaa😀…')
+  })
 })
