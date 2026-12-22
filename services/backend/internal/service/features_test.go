@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"strings"
@@ -16,6 +18,7 @@ import (
 
 	"github.com/edgorman/webapp-template/services/backend/internal/entity"
 	"github.com/edgorman/webapp-template/services/backend/internal/repository"
+	"github.com/edgorman/webapp-template/services/backend/internal/repository/devauth"
 	"github.com/edgorman/webapp-template/services/backend/internal/repository/firestore"
 )
 
@@ -61,14 +64,15 @@ func runFeatures(t *testing.T, stores func() (repository.NoteRepository, reposit
 }
 
 func defineSteps(sc *godog.ScenarioContext, notes repository.NoteRepository, users repository.UserRepository) {
-	handler := routed(newTestService(notes, users))
+	// The whole handler, so that a scenario meets the sign-in checks too.
+	handler := New(
+		Config{Logger: slog.New(slog.DiscardHandler)},
+		repository.Repositories{Notes: notes}, users, devauth.TokenVerifier{},
+	).Handler()
 	noteIDs := map[string]string{} // by title, which is what a scenario calls a note
 	var rec *httptest.ResponseRecorder
 
 	send := func(caller, method, path string, body []byte) error {
-		if caller == "nobody" {
-			caller = ""
-		}
 		if title, ok := strings.CutPrefix(path, "/notes/"); ok {
 			id, ok := noteIDs[title]
 			if !ok {
@@ -77,7 +81,11 @@ func defineSteps(sc *godog.ScenarioContext, notes repository.NoteRepository, use
 			path = "/notes/" + id
 		}
 		rec = httptest.NewRecorder()
-		handler.ServeHTTP(rec, withUID(httptest.NewRequest(method, path, bytes.NewReader(body)), caller))
+		req := httptest.NewRequest(method, path, bytes.NewReader(body))
+		if caller != "nobody" {
+			req.AddCookie(&http.Cookie{Name: sessionCookie, Value: devauth.Token + ":" + caller})
+		}
+		handler.ServeHTTP(rec, req)
 		return nil
 	}
 
@@ -117,6 +125,12 @@ func defineSteps(sc *godog.ScenarioContext, notes repository.NoteRepository, use
 		}
 		if rec.Code != want || body.Error != message {
 			return fmt.Errorf("got %d %q, want %d %q", rec.Code, body.Error, want, message)
+		}
+		return nil
+	})
+	sc.Step(`^the response doesn't mention "([^"]*)"$`, func(text string) error {
+		if strings.Contains(rec.Body.String(), text) {
+			return fmt.Errorf("got %s", rec.Body)
 		}
 		return nil
 	})
