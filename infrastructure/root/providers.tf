@@ -1,10 +1,10 @@
 terraform {
-  required_version = "1.15.8"
+  required_version = "1.17.3"
 
   required_providers {
     google = {
       source  = "hashicorp/google"
-      version = "8.10.0"
+      version = "8.12.0"
     }
     github = {
       source  = "integrations/github"
@@ -12,7 +12,7 @@ terraform {
     }
     cloudflare = {
       source  = "cloudflare/cloudflare"
-      version = "5.28.1"
+      version = "5.30.0"
     }
   }
 

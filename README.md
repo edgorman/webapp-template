@@ -1,13 +1,13 @@
 # webapp-template
 
-[![Go](https://img.shields.io/badge/Go-1.26-00ADD8?logo=go&logoColor=white)](services/backend)
+[![Go](https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white)](services/backend)
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](services/frontend)
 [![Vite](https://img.shields.io/badge/Vite-646CFF?logo=vite&logoColor=white)](services/frontend)
 [![OpenAPI](https://img.shields.io/badge/OpenAPI-3.0-6BA539?logo=openapiinitiative&logoColor=white)](packages/api)
-[![Terraform](https://img.shields.io/badge/Terraform-1.15-844FBA?logo=terraform&logoColor=white)](infrastructure)
+[![Terraform](https://img.shields.io/badge/Terraform-1.17-844FBA?logo=terraform&logoColor=white)](infrastructure)
 [![Cloud Run](https://img.shields.io/badge/GCP-Cloud_Run-4285F4?logo=googlecloud&logoColor=white)](infrastructure)
 [![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-F38020?logo=cloudflare&logoColor=white)](infrastructure)
-[![moon](https://img.shields.io/badge/moon-2.5-6F53F3)](https://moonrepo.dev)
+[![moon](https://img.shields.io/badge/moon-2.6-6F53F3)](https://moonrepo.dev)
 
 A GitHub template for a cloud-deployed full-stack web app, from a blog to a small business: a trunk-based monorepo with CI/CD and infrastructure-as-code already wired up, sign-in and profiles, and one example resource (`notes`) generated from the API spec.
 

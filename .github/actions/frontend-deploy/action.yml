@@ -81,7 +81,7 @@ runs:
         accountId: ${{ inputs.cloudflare_account_id }}
         workingDirectory: services/frontend
         # renovate: datasource=npm depName=wrangler
-        wranglerVersion: '4.163.0'
+        wranglerVersion: '4.176.0'
         command: deploy --name ${{ inputs.cloudflare_project_name }} --assets ${{ inputs.dist_directory }} --message ${{ inputs.commit }} --secrets-file ${{ runner.temp }}/worker-secrets.json${{ inputs.version != '' && format(' --tag {0}', inputs.version) || '' }}
 
     - name: Remove Worker Secrets

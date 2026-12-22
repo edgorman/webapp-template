@@ -1,13 +1,13 @@
 # renovate: datasource=github-releases depName=moonrepo/moon extractVersion=^v(?<version>.+)$
-moon = "2.5.5"
+moon = "2.6.10"
 # renovate: datasource=golang-version depName=go
-go = "1.26.0"
+go = "1.27.5"
 # renovate: datasource=node-version depName=node
 node = "26"
 # renovate: datasource=npm depName=npm
-npm = "10.9.7"
+npm = "10.9.11"
 # renovate: datasource=github-releases depName=hashicorp/terraform extractVersion=^v(?<version>.+)$
-terraform = "1.15.8"
+terraform = "1.17.3"
 
 [plugins]
 terraform = "https://raw.githubusercontent.com/theomessin/proto-toml-plugins/b0f45e8bcc34310db680828cab62850328964996/terraform.toml"
