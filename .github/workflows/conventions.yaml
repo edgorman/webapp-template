@@ -74,7 +74,7 @@ jobs:
           BODY: ${{ github.event.pull_request.body }}
         run: |
           # -b ignores a realigned table (docs/decisions/0008-behaviour-contract.md).
-          diff=$(git diff -b --unified=0 --merge-base origin/main -- 'services/*.feature' 'services/*features_test.go')
+          diff=$(git diff -b --unified=0 --merge-base origin/main -- ':(glob)services/*/features/**' 'services/*features_test.go')
           changed=$(grep -E '^-.*[^[:space:]]' <<<"$diff" | grep -v '^--- ' || true)
           if [ -z "$changed" ]; then echo 'No existing rule changes.'; exit 0; fi
           echo "$diff"

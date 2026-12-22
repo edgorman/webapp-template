@@ -58,7 +58,7 @@ A PR that changes infrastructure holds the `infrastructure / applied` check unti
 
 - **Add a resource.** Declare its schemas and paths in `packages/api/openapi.yaml`, run `moon run packages/api:generate`, then write each layer the way `note` does:
   - `services/backend/internal`: `entity/note.go` and its lines in `entity/access.go`; `repository/note.go` and `repository/firestore/note.go`, each with its line in the `repositories.go` beside it; `service/note.go`; and its routes in `service/routes_test.go`.
-  - `services/backend/features`: its rules as scenarios, agreed before the code is written ([8](decisions/0008-behaviour-contract.md)).
+  - `services/*/features`: its rules as scenarios, in the service that enforces each, agreed before the code is written ([8](decisions/0008-behaviour-contract.md)).
   - `services/frontend`: the calls in `src/lib/api.ts`, the pages in `src/pages`, the routes in `src/App.tsx`, the link in `src/components/AccountPanel.tsx`, and the `resources` list in `worker/index.js`.
   - `infrastructure/env/firestore.tf`: an index for each query that filters and sorts.
 - **Remove notes.** Delete the same files and lines. The compiler and `tsc` find what's left.

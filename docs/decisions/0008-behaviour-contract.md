@@ -6,19 +6,27 @@
 
 ## Decision
 
-- **Business rules are Gherkin scenarios** in `services/backend/features/*.feature`, one file per area, run by `go test` through [godog](https://github.com/cucumber/godog). The owner reviews the scenarios; agents write the code beneath them.
-  - Each `Rule:` is one sentence with an ID (`NOTES-1`) that issues, pull requests and comments can cite. The reason goes below it when it isn't obvious.
-  - Scenarios describe what a caller sees. How it is achieved stays in these records, and shapes and limits on a single field stay in `openapi.yaml` and the entities' tests.
-  - An undefined step fails the run.
-- **The scenarios run against the in-memory fakes and the Firestore emulator** (`internal/service/features_test.go`). A rule the Firestore adapter enforces, such as a unique username, has its own copy in the fakes, so passing there proves nothing about the real one.
-- **They live inside the Go module.** Go's test cache doesn't watch files outside it, so a changed scenario in `packages/` would report the previous result.
-- **Changing a rule is marked.** The required `behaviour-change` check fails when a pull request edits or removes a line of a `.feature` file or of `features_test.go`, unless its body has a `Behaviour-Change:` line saying which rule changes and why. Adding lines is free, and so is realigning a table.
-  - It makes a change visible, not impossible: agents open pull requests as the owner and can write the line themselves. They ask first.
+- **Business rules are Gherkin scenarios** in `services/<service>/features/*.feature`, one file per area, run by that service's own tests. The owner reviews the scenarios; agents write the code beneath them.
+  - A rule goes in the service that enforces it. One that two services enforce, such as keeping a private note private, has scenarios in both.
+  - Each `Rule:` is one sentence with an ID (`NOTES-1`), unique across services, that issues, pull requests and comments can cite. The reason goes below it when it isn't obvious.
+  - Scenarios describe what a person or caller sees. How it is achieved stays in these records, and shapes and limits on a single field stay in `openapi.yaml` and the entities' tests.
+- **Each language has one runner**, and every service in that language uses it. The step definitions are shared by all of a service's scenarios.
+
+  | | Runner | Step definitions |
+  | --- | --- | --- |
+  | Go | [godog](https://github.com/cucumber/godog), from `go test` | `features_test.go`, beside the code it calls |
+  | TypeScript | [QuickPickle](https://github.com/dnotes/quickpickle), a Vitest plugin | `features/steps.ts` |
+
+- **Every scenario runs.** An undefined step fails, and no tag skips a scenario: QuickPickle's `@skip`, `@todo` and similar tags are turned off in `vite.config.ts`, because adding one would get past the check below.
+- **The backend's scenarios run against the in-memory fakes and the Firestore emulator.** A rule the Firestore adapter enforces, such as a unique username, has its own copy in the fakes, so passing there proves nothing about the real one.
+- **They live inside the service.** Go's test cache doesn't watch files outside the module, so a changed scenario in `packages/` would report the previous result.
+- **Changing a rule is marked.** The required `behaviour-change` check fails when a pull request edits or removes a line in any `services/*/features` or `features_test.go`, unless its body has a `Behaviour-Change:` line saying which rule changes and why. Adding lines is free, and so is realigning a table.
+  - It makes a change visible, not impossible: agents open pull requests as the owner and can write the line themselves. They ask first. The folders also need a code owner's approval ([5](0005-ci.md)).
   - It doesn't notice a line added inside an existing scenario, or a rule broken in code that no scenario covers.
 - **Prose specification frameworks were not adopted** (OpenSpec, Spec Kit). Nothing checks their specifications against the code.
 
 ## Consequences
 
 - A feature with a new rule starts with its scenario, agreed before the code is written (the `implement-issue` skill).
-- A new kind of step needs a definition in `features_test.go`. Prefer the generic ones (`ann sends GET /notes`).
-- A rule that lives only in the frontend has no runner yet. An app that needs one can add `vitest-cucumber` and `services/frontend/features`, and add its step files to the check.
+- A new kind of step needs a definition. Prefer the generic ones (`ann sends GET /notes`).
+- A new service adds a `features` folder and its language's runner with its first rule. The check and `CODEOWNERS` already cover it. A service in another language adds a row to the table, and its step definitions to the check if they are outside `features`.

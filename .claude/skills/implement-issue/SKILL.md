@@ -19,7 +19,7 @@ Rules for the code itself are in the root `AGENTS.md` and `docs/decisions/`, and
 
 ## 2. Agree the rules
 
-Business rules are the scenarios in `services/backend/features` (`docs/decisions/0008-behaviour-contract.md`).
+Business rules are the scenarios in `services/*/features`, each in the service that enforces it (`docs/decisions/0008-behaviour-contract.md`).
 
 - If the issue adds or changes a rule, write its scenarios before any other code, from the issue's "Rules and examples". Include who is refused and what happens at the edges.
 - Show the user the new and changed scenarios, list anything the issue left open as a question, and stop until they agree. Don't fill a gap with a rule of your own.
