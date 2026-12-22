@@ -26,6 +26,16 @@ Feature: Accounts
       When nobody sends GET /users/otter
       Then the response is 200
 
+    Scenario: A username given up is free
+      Given ann has the username "otter"
+      And bob has the username "kestrel"
+      When ann sends PUT /users/me with
+        | username | heron |
+      Then the response is 200
+      When bob sends PUT /users/me with
+        | username | otter |
+      Then the response is 200
+
   Rule: ACCOUNTS-2 Deleting an account erases everything it owns
 
     Nothing the account wrote may outlive it, and its username is free again.
@@ -44,3 +54,24 @@ Feature: Accounts
       When bob sends PUT /users/me with
         | username | otter |
       Then the response is 200
+
+    Scenario: Ann's private notes go too
+      Given ann has the username "otter"
+      And ann has a private note "diary"
+      When ann sends DELETE /users/me
+      Then the response is 204
+      When ann sends GET /notes
+      Then the notes are ""
+
+  Rule: ACCOUNTS-3 Anyone may read a profile, but never its account's id
+
+    Scenario Outline: Reading Ann's profile
+      Given ann has the username "otter"
+      When <caller> sends GET /users/otter
+      Then the response is 200
+      And the response doesn't mention "ann"
+
+      Examples:
+        | caller |
+        | bob    |
+        | nobody |

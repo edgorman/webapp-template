@@ -16,7 +16,7 @@ The API is small and has one example resource, `notes`. It has to stay safe by d
 - **Access is one table** (`internal/entity/access.go`).
   - Each (resource, action) pair is `public` (anyone) or `owner`. A pair the table doesn't list is refused, and there are no roles.
   - An item can narrow its own access: a note that isn't `public` is readable only by its owner (`Note.Permission`).
-  - What a refused caller sees is NOTES-1 and NOTES-2 in `features/notes.feature` ([8](0008-behaviour-contract.md)).
+  - What a refused caller sees is NOTES-1, NOTES-2 and NOTES-3 in `features/notes.feature` ([8](0008-behaviour-contract.md)).
   - Profiles aren't in the table: every profile write acts on the caller's own uid, and every profile read is public.
 - **Validation lives on the entities.** Setters trim and check each field, and repositories validate before every write.
   - Usernames are generated at first sign-in (three random words). They are unique (ACCOUNTS-1) through a reservation document keyed by the case-folded name, written in the same transaction as the profile.

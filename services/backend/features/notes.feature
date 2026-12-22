@@ -29,6 +29,17 @@ Feature: Notes
         | bob    | essay        |
         | nobody | essay        |
 
+    Scenario: Making a public note private hides it
+      When ann sends PUT /notes/essay with
+        | title      | essay   |
+        | body       |         |
+        | visibility | private |
+      Then the response is 200
+      When bob sends GET /notes/essay
+      Then the response is 404
+      When nobody sends GET /notes
+      Then the notes are ""
+
   Rule: NOTES-2 Only its owner may change a note
 
     Scenario Outline: Deleting a note
@@ -55,3 +66,19 @@ Feature: Notes
         | public     | ann    | 200    |
         | public     | bob    | 403    |
         | private    | bob    | 404    |
+
+  Rule: NOTES-3 Only someone signed in may write
+
+    Scenario Outline: Writing while signed out
+      Given ann has a public note "essay"
+      When nobody sends <method> <path> with
+        | title      | mine now |
+        | body       |          |
+        | visibility | public   |
+      Then the response is 401
+
+      Examples:
+        | method | path         |
+        | POST   | /notes       |
+        | PUT    | /notes/essay |
+        | DELETE | /notes/essay |
