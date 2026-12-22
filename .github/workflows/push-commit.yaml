@@ -4,13 +4,12 @@ on:
   push:
     branches:
       - main
-    paths-ignore:
-      - 'CHANGELOG.md'
-      - '.github/.release-please-manifest.json'
 
 concurrency:
   group: push-commit-root-main
   cancel-in-progress: false
+  # Every commit deploys in turn; by default a newer run replaces a waiting one, even a release's.
+  queue: max
 
 permissions: {}
 
@@ -20,4 +19,4 @@ jobs:
       contents: read
       actions: read
       id-token: write
-    uses: ./.github/workflows/reusable-push-commit.yaml
+    uses: $/.github/workflows/reusable-push-commit.yaml

@@ -1,6 +1,7 @@
 name: 'Apply Infrastructure'
 
-on:
+# The gate job only lets an admin or maintainer's /apply through, never on a fork (docs/decisions/0005-ci.md).
+on: # zizmor: ignore[dangerous-triggers]
   issue_comment:
     types:
       - created
@@ -8,6 +9,7 @@ on:
 concurrency:
   group: ${{ startsWith(github.event.comment.body, '/apply') && 'terraform-apply' || format('ignored-{0}', github.run_id) }}
   cancel-in-progress: false
+  queue: max
 
 permissions: {}
 
@@ -19,4 +21,4 @@ jobs:
       id-token: write
       pull-requests: write
       statuses: write
-    uses: ./.github/workflows/reusable-apply-infrastructure.yaml
+    uses: $/.github/workflows/reusable-apply-infrastructure.yaml

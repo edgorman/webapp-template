@@ -16,4 +16,4 @@ jobs:
   conventions:
     permissions:
       contents: read
-    uses: ./.github/workflows/reusable-conventions.yaml
+    uses: $/.github/workflows/reusable-conventions.yaml

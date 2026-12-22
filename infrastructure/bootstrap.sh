@@ -128,10 +128,10 @@ if [ -n "$template" ]; then
   sha=$(git ls-remote "https://github.com/$template" refs/heads/main | cut -f1)
   for caller in .github/workflows/*.yaml; do
     case "$caller" in */reusable-*) continue ;; esac
-    sed -i.bak -E "s#uses: \./\.github/workflows/(reusable-[^ ]+\.yaml)#uses: $template/.github/workflows/\1@$sha \# main#" "$caller"
+    sed -i.bak -E "s#uses: \$/\.github/workflows/(reusable-[^ ]+\.yaml)#uses: $template/.github/workflows/\1@$sha \# main#" "$caller"
     rm -f "$caller.bak"
   done
-  git rm -rq --ignore-unmatch .github/workflows/reusable-*.yaml .github/actions .github/scripts
+  git rm -rq --ignore-unmatch .github/workflows/reusable-*.yaml .github/actions
   echo "Workflows now call $template at $sha; Renovate keeps that pin current."
 fi
 

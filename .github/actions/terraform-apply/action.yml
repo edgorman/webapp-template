@@ -25,9 +25,9 @@ runs:
     - name: Terraform Init
       shell: bash
       working-directory: ${{ inputs.terraform_directory }}
-      run: |
-        terraform init \
-          -backend-config="${{ github.workspace }}/${{ inputs.config_directory }}/terraform.tfbackend"
+      env:
+        BACKEND_CONFIG: ${{ github.workspace }}/${{ inputs.config_directory }}/terraform.tfbackend
+      run: terraform init -input=false -backend-config="$BACKEND_CONFIG"
 
     - name: Terraform Plan And Apply
       shell: bash

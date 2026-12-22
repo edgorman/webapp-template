@@ -47,7 +47,7 @@ In a Claude Code cloud session, `.claude/hooks/session-start.sh` installs the to
 - Write no wire types by hand: no `export interface` in `api.ts`, and no `json:"..."` tags in `internal/service`.
 - Keep wire changes additive unless the pull request is marked breaking ([2](docs/decisions/0002-api-contract.md)).
 - Add a resource by describing it in `openapi.yaml` with `x-resource` and `x-access`, then generate it ([2](docs/decisions/0002-api-contract.md)). Never hand-edit a `*_gen.go`, `src/gen` or `firestore_indexes.auto.tfvars.json`. Give any hand-written resource or action a line in `services/backend/internal/entity/access.go` ([3](docs/decisions/0003-backend.md)).
-- Keep the README's architecture diagram generated: it is redrawn by `generate`, and `api-drift` fails when it falls behind ([1](docs/decisions/0001-repository-and-toolchain.md)).
+- Keep the README's architecture diagram generated: it is redrawn by `generate`, and `packages/api:drift` fails when it falls behind ([1](docs/decisions/0001-repository-and-toolchain.md)).
 - The browser reaches the backend only through the Worker's `/api`. Never make Cloud Run public or add CORS ([4](docs/decisions/0004-frontend.md)).
 - Change CI in the `reusable-*` workflows and composite actions, never in a caller beyond its triggers ([5](docs/decisions/0005-ci.md)).
 - Never rebuild for production; promote the commit's artifact ([6](docs/decisions/0006-releases-and-deploys.md)).

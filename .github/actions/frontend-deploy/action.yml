@@ -1,88 +1,84 @@
 name: 'Frontend Deploy'
-description: 'Deploys an already-built frontend, with its Worker, to Cloudflare Workers'
+description: 'Deploys the built frontend in services/frontend/dist, with its Worker, to one environment on Cloudflare Workers'
 
 inputs:
-  cloudflare_api_token:
-    description: 'Cloudflare API token, read from Secret Manager by the calling job'
-    required: true
-  cloudflare_account_id:
-    description: 'The Cloudflare account id, the CLOUDFLARE_ACCOUNT_ID repository variable. Not a secret.'
-    required: true
-  cloudflare_project_name:
-    description: 'Name of the Cloudflare Worker to deploy to'
-    required: true
-  dist_directory:
-    description: 'Directory of already-built static files to deploy, relative to services/frontend'
-    required: false
-    default: 'dist'
-  backend_url:
-    description: 'Base URL of the backend service, written into config.json for the Worker to proxy /api to. Omit to deploy the build unmodified.'
-    required: false
-    default: ''
-  invoker_key:
-    description: 'JSON key of the environment''s worker-<env> service account, set as the Worker secret GCP_INVOKER_KEY so it can invoke the private backend. Read from Secret Manager by the calling job.'
+  environment:
+    description: 'stag or prod'
     required: true
   version:
-    description: 'Release tag written into config.json for the app to display and link to its GitHub release - on staging the short commit SHA (staging runs a commit, not a release), on production the tag actually promoted. Omit to leave it out of config.json.'
+    description: 'Release tag shown in the app. Omit on staging, which runs a commit and shows its short SHA.'
     required: false
     default: ''
   commit:
-    description: 'Commit SHA being deployed, recorded as the Worker version''s message. Defaults to the workflow''s commit.'
+    description: 'Commit SHA being deployed, recorded as the Worker version''s message'
     required: false
     default: ${{ github.sha }}
-  environment:
-    description: 'Environment name written into config.json - "staging" or "production". Omit to leave it out of config.json.'
-    required: false
-    default: ''
+  app_name:
+    description: 'The Worker is named <app_name>-<environment>'
+    required: true
+  gcp_project_id:
+    description: 'GCP project of the backend and Secret Manager'
+    required: true
+  gcp_region:
+    description: 'GCP region of the backend Cloud Run service'
+    required: true
+  cloudflare_account_id:
+    description: 'The Cloudflare account id. Not a secret.'
+    required: true
   site_url:
-    description: 'Canonical (production) URL of the site, the PRODUCTION_URL repository variable on every environment, written into config.json for canonical links and the Worker. Omit to leave it out of config.json.'
-    required: false
-    default: ''
+    description: 'Production''s URL on every environment, so staging never competes with it in search results'
+    required: true
   site_name:
-    description: 'Display name of the site (the SITE_NAME repository variable), written into config.json. Omit to leave it out of config.json.'
-    required: false
-    default: ''
+    description: 'Display name of the site'
+    required: true
 
 runs:
   using: "composite"
   steps:
-    - name: Write Runtime Config
+    - id: secrets
+      uses: google-github-actions/get-secretmanager-secrets@bc9c54b29fdffb8a47776820a7d26e77b379d262 # v3.0.0
+      with:
+        secrets: |-
+          cloudflare_api_token: projects/${{ inputs.gcp_project_id }}/secrets/cloudflare_api_token/versions/latest
+          invoker_key: projects/${{ inputs.gcp_project_id }}/secrets/worker-invoker-key-${{ inputs.environment }}/versions/latest
+
+    - id: config
+      name: Write Config And Worker Secrets
       shell: bash
       env:
-        BACKEND_URL: ${{ inputs.backend_url }}
-        VERSION: ${{ inputs.version }}
         ENVIRONMENT: ${{ inputs.environment }}
+        VERSION: ${{ inputs.version }}
+        COMMIT: ${{ inputs.commit }}
+        PROJECT: ${{ inputs.gcp_project_id }}
+        REGION: ${{ inputs.gcp_region }}
         SITE_URL: ${{ inputs.site_url }}
         SITE_NAME: ${{ inputs.site_name }}
-        GITHUB_REPO: ${{ github.repository }}
-        CONFIG_PATH: services/frontend/${{ inputs.dist_directory }}/config.json
+        INVOKER_KEY: ${{ steps.secrets.outputs.invoker_key }}
       run: |
+        backend_url=$(gcloud run services describe "backend-$ENVIRONMENT" --region="$REGION" --project="$PROJECT" --format='value(status.url)')
+        test -n "$backend_url" || { echo "::error::backend-$ENVIRONMENT has no URL."; exit 1; }
+        version=${VERSION:-${COMMIT::7}}
         jq -n \
-          --arg backendUrl "$BACKEND_URL" \
-          --arg version "$VERSION" \
-          --arg environment "$ENVIRONMENT" \
+          --arg backendUrl "$backend_url" \
+          --arg version "$version" \
+          --arg environment "$([ "$ENVIRONMENT" = prod ] && echo production || echo staging)" \
           --arg siteUrl "$SITE_URL" \
           --arg siteName "$SITE_NAME" \
-          --arg githubRepo "$GITHUB_REPO" \
+          --arg githubRepo "$GITHUB_REPOSITORY" \
           '{backendUrl: $backendUrl, version: $version, environment: $environment, siteUrl: $siteUrl, siteName: $siteName, githubRepo: $githubRepo} | with_entries(select(.value != ""))' \
-          > "$CONFIG_PATH"
-
-    - name: Write Worker Secrets
-      shell: bash
-      env:
-        INVOKER_KEY: ${{ inputs.invoker_key }}
-      run: |
+          > services/frontend/dist/config.json
         jq -n --arg key "$INVOKER_KEY" '{GCP_INVOKER_KEY: $key}' > "$RUNNER_TEMP/worker-secrets.json"
+        echo "version=$version" >> "$GITHUB_OUTPUT"
 
     - name: Deploy to Cloudflare Workers
       uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
       with:
-        apiToken: ${{ inputs.cloudflare_api_token }}
+        apiToken: ${{ steps.secrets.outputs.cloudflare_api_token }}
         accountId: ${{ inputs.cloudflare_account_id }}
         workingDirectory: services/frontend
         # renovate: datasource=npm depName=wrangler
         wranglerVersion: '4.176.0'
-        command: deploy --name ${{ inputs.cloudflare_project_name }} --assets ${{ inputs.dist_directory }} --message ${{ inputs.commit }} --secrets-file ${{ runner.temp }}/worker-secrets.json${{ inputs.version != '' && format(' --tag {0}', inputs.version) || '' }}
+        command: deploy --name ${{ inputs.app_name }}-${{ inputs.environment }} --assets dist --message ${{ inputs.commit }} --tag ${{ steps.config.outputs.version }} --secrets-file ${{ runner.temp }}/worker-secrets.json
 
     - name: Remove Worker Secrets
       if: always()

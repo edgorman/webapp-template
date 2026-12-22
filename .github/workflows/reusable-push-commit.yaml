@@ -7,118 +7,63 @@ permissions:
   contents: read
 
 jobs:
-  changed:
+  setup:
     if: vars.WORKLOAD_IDENTITY_PROVIDER != ''
     runs-on: ubuntu-latest
     permissions:
       contents: read
       actions: read
+      id-token: write
     outputs:
-      backend: ${{ steps.base.outputs.base == '' || fromJSON(steps.affected.outputs.affected || '{}').backend }}
-      frontend: ${{ steps.base.outputs.base == '' || fromJSON(steps.affected.outputs.affected || '{}').frontend }}
-      deployable: ${{ steps.base.outputs.base == '' || fromJSON(steps.affected.outputs.affected || '{}').deployable }}
-      base: ${{ steps.base.outputs.base }}
-      base_sha: ${{ steps.base.outputs.base_sha }}
-      matrix: ${{ steps.services.outputs.matrix }}
+      services: ${{ steps.commit.outputs.services }}
+      release: ${{ steps.commit.outputs.release }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          fetch-depth: 0
-          filter: 'blob:none'
-      - name: Check out the template
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          repository: ${{ job.workflow_repository }}
-          ref: ${{ job.workflow_sha }}
-          path: .template
+          fetch-depth: 2
           persist-credentials: false
-      - id: base
-        name: Choose the diff base
+      - id: commit
+        name: Read the commit
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          base=
-          prev=$(git rev-parse HEAD~1)
-          if [ "$(gh run list --workflow push-commit.yaml --branch main --commit "$prev" --status success --json databaseId --jq length)" -gt 0 ]; then
-            base=$prev
-          else
-            base=$(git describe --tags --abbrev=0 --match 'v[0-9]*' HEAD~1 2>/dev/null || true)
+          services=$(jq -c '.services | keys' infrastructure/env/services.auto.tfvars.json)
+          deployed=$(gh run list --workflow push-commit.yaml --branch main --status success --limit 1 --json databaseId --jq 'length > 0')
+          # Merging the release pull request is the only thing that changes the manifest.
+          release=false
+          if git rev-parse -q --verify HEAD~1 >/dev/null && ! git diff --quiet HEAD~1 -- .github/.release-please-manifest.json; then
+            release=true
           fi
-          echo "base=$base" >> "$GITHUB_OUTPUT"
-          if [ -n "$base" ]; then
-            echo "Diffing against $base"
-            echo "base_sha=$(git rev-list -n 1 "$base")" >> "$GITHUB_OUTPUT"
-          fi
-      - id: services
-        run: echo "matrix=$(jq -c '.services | keys + ["frontend"]' infrastructure/env/services.auto.tfvars.json)" >> "$GITHUB_OUTPUT"
-      - id: affected
-        if: steps.base.outputs.base != ''
-        uses: ./.template/.github/actions/moon-affected
-        with:
-          base: ${{ steps.base.outputs.base }}
-          tasks: |
-            backend=services/backend:publish
-            frontend=services/frontend:publish
-            deployable=services/backend:publish services/frontend:publish
-
-  infrastructure-root:
-    needs: changed
-    if: needs.changed.outputs.base == ''
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - name: Check out the template
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          repository: ${{ job.workflow_repository }}
-          ref: ${{ job.workflow_sha }}
-          path: .template
-          persist-credentials: false
+          printf '%s\n' "services=$services" "deployed=$deployed" "release=$release" | tee -a "$GITHUB_OUTPUT"
+      # Infrastructure is applied on its pull request (docs/decisions/0005-ci.md), which a repository's
+      # first deploy never had.
       - name: Authenticate to Google Cloud
+        if: steps.commit.outputs.deployed == 'false'
         uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
         with:
           workload_identity_provider: ${{ vars.WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}
       - id: secrets
+        if: steps.commit.outputs.deployed == 'false'
         uses: google-github-actions/get-secretmanager-secrets@bc9c54b29fdffb8a47776820a7d26e77b379d262 # v3.0.0
         with:
           secrets: |-
             github_provider_token: projects/${{ vars.GCP_PROJECT_ID }}/secrets/github_provider_token/versions/latest
             cloudflare_api_token: projects/${{ vars.GCP_PROJECT_ID }}/secrets/cloudflare_api_token/versions/latest
-      - uses: ./.template/.github/actions/terraform-apply
+      - name: Apply root
+        if: steps.commit.outputs.deployed == 'false'
+        uses: $/.github/actions/terraform-apply
         with:
           terraform_directory: 'infrastructure/root'
           config_directory: 'infrastructure/config/root'
         env:
           TF_VAR_github_provider_token: ${{ steps.secrets.outputs.github_provider_token }}
           TF_VAR_cloudflare_api_token: ${{ steps.secrets.outputs.cloudflare_api_token }}
-
-  infrastructure-stag:
-    needs: [changed, infrastructure-root]
-    if: ${{ !cancelled() && !failure() && needs.changed.result == 'success' && needs.changed.outputs.base == '' }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - name: Check out the template
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          repository: ${{ job.workflow_repository }}
-          ref: ${{ job.workflow_sha }}
-          path: .template
-          persist-credentials: false
-      - name: Authenticate to Google Cloud
-        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
-        with:
-          workload_identity_provider: ${{ vars.WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}
-      - uses: ./.template/.github/actions/terraform-apply
+      - name: Apply stag
+        if: steps.commit.outputs.deployed == 'false'
+        uses: $/.github/actions/terraform-apply
         with:
           terraform_directory: 'infrastructure/env'
           config_directory: 'infrastructure/config/stag'
@@ -128,53 +73,74 @@ jobs:
 
   services:
     name: services-${{ matrix.service }}
-    needs: [changed, infrastructure-root, infrastructure-stag]
-    if: ${{ !cancelled() && !failure() && needs.changed.result == 'success' }}
+    needs: setup
     strategy:
       fail-fast: false
       matrix:
-        service: ${{ fromJSON(needs.changed.outputs.matrix) }}
+        service: ${{ fromJSON(needs.setup.outputs.services) }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
       id-token: write
+    env:
+      SERVICE: ${{ matrix.service }}
+      PROJECT: ${{ vars.GCP_PROJECT_ID }}
+      REGION: ${{ vars.GCP_REGION }}
+      IMAGE: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/backend/${{ matrix.service }}:${{ github.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - name: Check out the template
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          repository: ${{ job.workflow_repository }}
-          ref: ${{ job.workflow_sha }}
-          path: .template
           persist-credentials: false
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
         with:
           workload_identity_provider: ${{ vars.WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}
-      - if: matrix.service != 'frontend'
-        uses: ./.template/.github/actions/backend-deploy
+      - name: Build and push the image
+        run: |
+          docker build --build-arg COMMIT_SHA="$GITHUB_SHA" --build-arg CMD="$SERVICE" -t "$IMAGE" services/backend
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+          docker push "$IMAGE"
+      - name: Deploy to staging
+        run: gcloud run deploy "$SERVICE-stag" --image="$IMAGE" --region="$REGION" --project="$PROJECT" --quiet
+
+  services-frontend:
+    needs: setup
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          persist-credentials: false
+      - uses: $/.github/actions/frontend-node
+      - name: Build
+        working-directory: services/frontend
+        env:
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+        run: npm ci && npm run build
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
+        with:
+          workload_identity_provider: ${{ vars.WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}
+      - name: Publish the bundle for promotion
+        env:
+          PROJECT: ${{ vars.GCP_PROJECT_ID }}
+        run: gcloud storage rsync --recursive services/frontend/dist "gs://$PROJECT-frontend/$GITHUB_SHA"
+      - uses: $/.github/actions/frontend-deploy
+        with:
+          environment: stag
+          app_name: ${{ vars.APP_NAME }}
           gcp_project_id: ${{ vars.GCP_PROJECT_ID }}
           gcp_region: ${{ vars.GCP_REGION }}
-          image_name: ${{ matrix.service }}
-          image_tag: ${{ github.sha }}
-          reuse_from: ${{ needs.changed.outputs.backend != 'true' && needs.changed.outputs.base_sha || '' }}
-      - if: matrix.service == 'frontend'
-        uses: ./.template/.github/actions/frontend-stag
-        with:
-          reuse_from: ${{ needs.changed.outputs.frontend != 'true' && needs.changed.outputs.base_sha || '' }}
-          google_client_id: ${{ vars.GOOGLE_CLIENT_ID }}
           cloudflare_account_id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          gcp_project_id: ${{ vars.GCP_PROJECT_ID }}
-          gcp_region: ${{ vars.GCP_REGION }}
-          worker_name: ${{ vars.APP_NAME }}-stag
           site_url: ${{ vars.PRODUCTION_URL }}
           site_name: ${{ vars.SITE_NAME }}
 
   smoke:
-    needs: [changed, services]
-    if: ${{ !cancelled() && !failure() && needs.services.result == 'success' && needs.changed.outputs.deployable == 'true' }}
+    needs: [services, services-frontend]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -182,14 +148,9 @@ jobs:
         working-directory: services/frontend
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - name: Check out the template
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          repository: ${{ job.workflow_repository }}
-          ref: ${{ job.workflow_sha }}
-          path: .template
           persist-credentials: false
-      - uses: ./.template/.github/actions/frontend-node
+      - uses: $/.github/actions/frontend-node
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test
@@ -197,14 +158,15 @@ jobs:
           SMOKE_BASE_URL: ${{ vars.STAGING_URL }}
 
   release-please:
-    needs: [services, smoke]
-    if: ${{ !cancelled() && !failure() && needs.services.result == 'success' }}
+    needs: [setup, smoke]
     runs-on: ubuntu-latest
     permissions:
       contents: read
       id-token: write
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
         with:
@@ -219,6 +181,18 @@ jobs:
         uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
         with:
           token: ${{ steps.secrets.outputs.release_please_token }}
-          skip-github-release: true
+          # Only the release commit's own run tags it, because only that run has built its artifacts.
+          skip-github-release: ${{ needs.setup.outputs.release != 'true' }}
           config-file: .github/release-please-config.json
           manifest-file: .github/.release-please-manifest.json
+
+  promote:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    permissions:
+      contents: read
+      id-token: write
+    uses: $/.github/workflows/promote-release.yaml
+    with:
+      tag: ${{ needs.release-please.outputs.tag_name }}
+      sha: ${{ github.sha }}

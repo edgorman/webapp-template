@@ -44,14 +44,14 @@ jobs:
           sha=$(jq -r .head.sha <<<"$pr")
           description=$(gh api "repos/$REPO/commits/$sha/statuses" --jq '[.[] | select(.context == "infrastructure / applied")][0].description // ""')
           [ "$description" = 'Planned: comment /apply' ] || fail "no plan is waiting on $sha (status: ${description:-none})."
-          case "$(jq -r .head.ref <<<"$pr")" in release-please--*) target=release ;; *) target=stag ;; esac
+          case "$(jq -r .head.ref <<<"$pr")" in release-please--*) target=prod ;; *) target=stag ;; esac
           gh api "repos/$REPO/statuses/$sha" -f state=pending -f context='infrastructure / applied' -f description=Applying -f target_url="$RUN_URL"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "target=$target" >> "$GITHUB_OUTPUT"
 
-  infrastructure-root:
+  apply:
     needs: gate
-    if: needs.gate.outputs.target == 'stag'
+    if: needs.gate.outputs.target != ''
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -60,13 +60,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ needs.gate.outputs.sha }}
-          persist-credentials: false
-      - name: Check out the template
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          repository: ${{ job.workflow_repository }}
-          ref: ${{ job.workflow_sha }}
-          path: .template
           persist-credentials: false
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
@@ -74,85 +67,32 @@ jobs:
           workload_identity_provider: ${{ vars.WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}
       - id: secrets
+        if: needs.gate.outputs.target == 'stag'
         uses: google-github-actions/get-secretmanager-secrets@bc9c54b29fdffb8a47776820a7d26e77b379d262 # v3.0.0
         with:
           secrets: |-
             github_provider_token: projects/${{ vars.GCP_PROJECT_ID }}/secrets/github_provider_token/versions/latest
             cloudflare_api_token: projects/${{ vars.GCP_PROJECT_ID }}/secrets/cloudflare_api_token/versions/latest
-      - uses: ./.template/.github/actions/terraform-apply
+      - name: Apply root
+        if: needs.gate.outputs.target == 'stag'
+        uses: $/.github/actions/terraform-apply
         with:
           terraform_directory: 'infrastructure/root'
           config_directory: 'infrastructure/config/root'
         env:
           TF_VAR_github_provider_token: ${{ steps.secrets.outputs.github_provider_token }}
           TF_VAR_cloudflare_api_token: ${{ steps.secrets.outputs.cloudflare_api_token }}
-
-  infrastructure-stag:
-    needs: [gate, infrastructure-root]
-    if: ${{ !cancelled() && !failure() && needs.gate.outputs.target == 'stag' }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          ref: ${{ needs.gate.outputs.sha }}
-          persist-credentials: false
-      - name: Check out the template
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          repository: ${{ job.workflow_repository }}
-          ref: ${{ job.workflow_sha }}
-          path: .template
-          persist-credentials: false
-      - name: Authenticate to Google Cloud
-        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
-        with:
-          workload_identity_provider: ${{ vars.WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}
-      - uses: ./.template/.github/actions/terraform-apply
+      - name: Apply ${{ needs.gate.outputs.target }}
+        uses: $/.github/actions/terraform-apply
         with:
           terraform_directory: 'infrastructure/env'
-          config_directory: 'infrastructure/config/stag'
-        env:
-          TF_VAR_google_client_id: ${{ vars.GOOGLE_CLIENT_ID }}
-          TF_VAR_ci_service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}
-
-  infrastructure-prod:
-    needs: gate
-    if: needs.gate.outputs.target == 'release'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          ref: ${{ needs.gate.outputs.sha }}
-          persist-credentials: false
-      - name: Check out the template
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          repository: ${{ job.workflow_repository }}
-          ref: ${{ job.workflow_sha }}
-          path: .template
-          persist-credentials: false
-      - name: Authenticate to Google Cloud
-        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
-        with:
-          workload_identity_provider: ${{ vars.WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}
-      - uses: ./.template/.github/actions/terraform-apply
-        with:
-          terraform_directory: 'infrastructure/env'
-          config_directory: 'infrastructure/config/prod'
+          config_directory: 'infrastructure/config/${{ needs.gate.outputs.target }}'
         env:
           TF_VAR_google_client_id: ${{ vars.GOOGLE_CLIENT_ID }}
           TF_VAR_ci_service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}
 
   result:
-    needs: [gate, infrastructure-root, infrastructure-stag, infrastructure-prod]
+    needs: [gate, apply]
     if: ${{ always() && needs.gate.outputs.sha != '' }}
     runs-on: ubuntu-latest
     permissions:

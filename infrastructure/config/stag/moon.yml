@@ -10,6 +10,6 @@ tasks:
       - 'terraform.tfvars'
       - 'project://infra-env'
       - '/.github/actions/terraform-plan/**/*'
-      - '/.github/workflows/pull-request.yaml'
+      - '/.github/workflows/*pull-request.yaml'
     options:
       cache: false

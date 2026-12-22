@@ -27,6 +27,7 @@ tasks:
     inputs: ['@group(sources)', '/services/backend/oapi-codegen.yaml', '/services/backend/go.mod', '/services/backend/internal/resourcegen/**/*', '/infrastructure/env/services.auto.tfvars.json']
     options:
       cache: false
+      runInCI: false
   drift:
     script: |
       npx openapi-typescript openapi.yaml -o ../../services/frontend/src/gen/schema.d.ts
@@ -41,6 +42,7 @@ tasks:
       cache: false
   breaking:
     script: |
+      if [ "${API_BREAKING:-}" = skip ]; then exit 0; fi
       base="$(mktemp)"
       git show origin/main:packages/api/openapi.yaml > "$base" 2>/dev/null || { echo 'No spec on origin/main yet; nothing to compare.'; exit 0; }
       # renovate: datasource=go depName=github.com/oasdiff/oasdiff

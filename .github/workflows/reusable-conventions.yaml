@@ -24,43 +24,30 @@ jobs:
   api-breaking:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 0
-      - name: Check out the template
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          repository: ${{ job.workflow_repository }}
-          ref: ${{ job.workflow_sha }}
-          path: .template
-          persist-credentials: false
-      - id: affected
-        uses: ./.template/.github/actions/moon-affected
-        with:
-          tasks: 'breaking=packages/api:breaking'
-      - id: run
-        name: Decide whether the check runs
+      - id: marked
+        name: Look for a breaking-change marker
         shell: bash
         env:
           TITLE: ${{ github.event.pull_request.title }}
           BODY: ${{ github.event.pull_request.body }}
-          AFFECTED: ${{ fromJSON(steps.affected.outputs.affected).breaking }}
         run: |
           re='^[a-z]+(\([^)]+\))?!:'
           if [[ "$TITLE" =~ $re ]] || grep -qE '^BREAKING[ -]CHANGE:' <<<"$BODY"; then
             echo "Marked breaking; skipping the API breaking-change check."
-            echo 'run=false' >> "$GITHUB_OUTPUT"
-          else
-            echo "run=$AFFECTED" >> "$GITHUB_OUTPUT"
+            echo 'breaking=true' >> "$GITHUB_OUTPUT"
           fi
-      - name: Install the toolchain
-        if: steps.run.outputs.run == 'true'
-        uses: ./.template/.github/actions/setup-moon
+      - if: steps.marked.outputs.breaking != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - if: steps.marked.outputs.breaking != 'true'
+        uses: moonrepo/setup-toolchain@966619d7b96f9e64b8b672ae3e1f70dc3aeb6dfc # v0.6.5
         with:
           auto-install: true
-      - name: moon ci
-        if: steps.run.outputs.run == 'true'
-        shell: bash
+          auto-setup: true
+          cache: false
+      - if: steps.marked.outputs.breaking != 'true'
         run: moon ci packages/api:breaking
         env:
           MOON_BASE: origin/main

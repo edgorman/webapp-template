@@ -18,4 +18,4 @@ jobs:
   security:
     permissions:
       contents: read
-    uses: ./.github/workflows/reusable-security.yaml
+    uses: $/.github/workflows/reusable-security.yaml

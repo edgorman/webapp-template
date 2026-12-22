@@ -9,7 +9,7 @@ The backend and frontend speak REST/JSON. Hand-written routes, types and clients
 - **`packages/api/openapi.yaml` is the only place a route, parameter, body or status is declared.**
   - `oapi-codegen` (a `go tool` in `services/backend/go.mod`) generates `services/backend/internal/api`: the models, a `ServerInterface` and the embedded spec.
   - `openapi-typescript` (pinned in `packages/api`, which needs the TypeScript 5 compiler API) generates `services/frontend/src/gen`, and `openapi-fetch` makes typed calls.
-  - Both outputs are committed and never hand-edited. `moon run packages/api:generate` rewrites them, and `api-drift` fails on any difference.
+  - Both outputs are committed and never hand-edited. `moon run packages/api:generate` rewrites them, and `packages/api:drift` fails on any difference.
 - **No hand-written wire types.** `root:wire-types` fails on an `export interface` in `api.ts` or a `json:"..."` tag in `internal/service`.
 - **Each operation's `security` decides authentication**, read from the embedded spec at startup:
   - None: no credential is looked at.

@@ -11,12 +11,3 @@ tasks:
     options:
       cache: false
       runInCI: 'only'
-  scan:
-    command: 'noop'
-    inputs:
-      - '**/*'
-      - '/.prototools'
-      - '/.github/workflows/security.yaml'
-      - '/.github/scripts/advisory.sh'
-    options:
-      cache: false

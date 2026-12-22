@@ -62,31 +62,11 @@ tasks:
           echo "::error file=$file::links ${link}, which does not exist in docs/decisions/."
           missing=1
         fi
-      done < <(grep -rEo --include='*.md' --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=.template 'decisions/[0-9]{4}-[a-z0-9-]+\.md' . | sed 's|^\./||')
+      done < <(grep -rEo --include='*.md' --exclude-dir=node_modules --exclude-dir=.git 'decisions/[0-9]{4}-[a-z0-9-]+\.md' . | sed 's|^\./||')
       exit "$missing"
     inputs:
       - '/**/*.md'
       - '!/CHANGELOG.md'
-
-  scan-workflows:
-    command: 'noop'
-    inputs:
-      - '/.github/workflows/**/*'
-      - '/.github/actions/**/*'
-      - '/.github/scripts/**/*'
-    options:
-      cache: false
-
-  scan-secrets:
-    command: 'noop'
-    inputs:
-      - '/**/*'
-      - '!/CHANGELOG.md'
-      - '!/.github/.release-please-manifest.json'
-      - '!/docs/**/*'
-      - '!/**/*.md'
-    options:
-      cache: false
 
   markdown-lint:
     description: 'Markdown files pass markdownlint'

@@ -1,0 +1,6 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "The compressed OpenAPI spec oapi-codegen embeds looks like a key"
+paths = ['''services/backend/internal/api/api\.gen\.go''']

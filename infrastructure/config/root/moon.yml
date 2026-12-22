@@ -11,6 +11,6 @@ tasks:
       - 'project://infra-root'
       - '/infrastructure/env/services.auto.tfvars.json'
       - '/.github/actions/terraform-plan/**/*'
-      - '/.github/workflows/pull-request.yaml'
+      - '/.github/workflows/*pull-request.yaml'
     options:
       cache: false
