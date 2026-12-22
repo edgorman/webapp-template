@@ -17,6 +17,7 @@ tasks:
       internal: true
   generate:
     script: |
+      set -e
       (cd ../../services/backend && go tool oapi-codegen -config oapi-codegen.yaml ../../packages/api/openapi.yaml)
       npx openapi-typescript openapi.yaml -o ../../services/frontend/src/gen/schema.d.ts
     deps: ['install']
@@ -26,6 +27,7 @@ tasks:
       runInCI: false
   drift:
     script: |
+      set -e
       npx openapi-typescript openapi.yaml -o ../../services/frontend/src/gen/schema.d.ts
       (cd ../../services/backend && go tool oapi-codegen -config oapi-codegen.yaml ../../packages/api/openapi.yaml)
       root="$(git rev-parse --show-toplevel)"
