@@ -47,11 +47,10 @@ A PR that changes infrastructure holds the `infrastructure / applied` check unti
 
 ## 4. Make it yours
 
-- **Add a resource.** Describe it in `packages/api/openapi.yaml`, following `Note`:
-  - an `x-resource` block on its response schema;
-  - the five operations, each with `x-access`.
-
-  Then run `moon run packages/api:generate`. That writes the entity, Firestore adapter, handlers, pages, routes, Worker previews, Firestore indexes and the README diagram ([2](decisions/0002-api-contract.md)).
-- **Remove notes.** Delete `Note`, `NoteRequest`, `NotePage`, `Visibility` and the `/notes` paths from the spec, and regenerate.
-- **Add a Cloud Run service.** Add a line to `infrastructure/env/services.auto.tfvars.json` and a binary under `services/backend/cmd/`.
+- **Add a resource.** Declare its schemas and paths in `packages/api/openapi.yaml`, run `moon run packages/api:generate`, then write each layer the way `note` does:
+  - `services/backend/internal`: `entity/note.go` and its lines in `entity/access.go`; `repository/note.go` and `repository/firestore/note.go`, each with its line in the `repositories.go` beside it; `service/note.go`; and its routes in `service/routes_test.go`.
+  - `services/frontend`: the calls in `src/lib/api.ts`, the pages in `src/pages`, the routes in `src/App.tsx`, the link in `src/components/AccountPanel.tsx`, and the `resources` list in `worker/index.js`.
+  - `infrastructure/env/firestore.tf`: an index for each query that filters and sorts.
+- **Remove notes.** Delete the same files and lines. The compiler and `tsc` find what's left.
+- **Add a Cloud Run service.** Add a line to `infrastructure/env/services.auto.tfvars.json` and a binary under `services/backend/cmd/`, and draw it in the README's diagram.
 - **Take template updates.** Renovate opens a PR that moves the workflows' pinned commit forward. Its diff is the template's changes to CI.

@@ -16,7 +16,7 @@ Claude Code loads this file through its `agents-md` plugin, but only while the r
 
 | Path | What it holds |
 | --- | --- |
-| `services/backend` | Go API on Cloud Run: `cmd/`, `internal/{entity,repository,service}`, and `internal/resourcegen`, which generates each resource |
+| `services/backend` | Go API on Cloud Run: `cmd/` and `internal/{entity,repository,service}` |
 | `services/frontend` | Vite/React app on a Cloudflare Worker with static assets |
 | `packages/api` | `openapi.yaml`, the contract both services generate from |
 | `infrastructure` | Terraform: `root` once per app, `env` once per environment, `config/` per root; `bootstrap.sh` |
@@ -28,7 +28,7 @@ Claude Code loads this file through its `agents-md` plugin, but only while the r
 ```sh
 proto install                                   # pinned toolchain
 moon ci --base origin/main                      # what CI runs on this branch
-moon run packages/api:generate                  # after editing openapi.yaml or services.auto.tfvars.json
+moon run packages/api:generate                  # after editing openapi.yaml
 moon run :dev                                   # emulator, backend and frontend on http://localhost:5173
 
 # The local backend accepts the token "dev" (for curl, or the app's developer sign-in). Set
@@ -46,8 +46,8 @@ In a Claude Code cloud session, `.claude/hooks/session-start.sh` installs the to
 - Declare routes and wire shapes only in `packages/api/openapi.yaml`. Never hand-edit `services/backend/internal/api` or `services/frontend/src/gen`; regenerate them and commit them with the spec ([2](docs/decisions/0002-api-contract.md)).
 - Write no wire types by hand: no `export interface` in `api.ts`, and no `json:"..."` tags in `internal/service`.
 - Keep wire changes additive unless the pull request is marked breaking ([2](docs/decisions/0002-api-contract.md)).
-- Add a resource by describing it in `openapi.yaml` with `x-resource` and `x-access`, then generate it ([2](docs/decisions/0002-api-contract.md)). Never hand-edit a `*_gen.go`, `src/gen` or `firestore_indexes.auto.tfvars.json`. Give any hand-written resource or action a line in `services/backend/internal/entity/access.go` ([3](docs/decisions/0003-backend.md)).
-- Keep the README's architecture diagram generated: it is redrawn by `generate`, and `packages/api:drift` fails when it falls behind ([1](docs/decisions/0001-repository-and-toolchain.md)).
+- Add a resource by declaring it in `openapi.yaml`, generating the types, then writing each layer by hand the way `note` does ([getting started](docs/getting-started.md#4-make-it-yours) lists the files). Every resource action needs a line in `services/backend/internal/entity/access.go` ([3](docs/decisions/0003-backend.md)).
+- Update the README's architecture diagram when you add a service or a Firestore collection.
 - The browser reaches the backend only through the Worker's `/api`. Never make Cloud Run public or add CORS ([4](docs/decisions/0004-frontend.md)).
 - Change CI in the `reusable-*` workflows and composite actions, never in a caller beyond its triggers ([5](docs/decisions/0005-ci.md)).
 - Never rebuild for production; promote the commit's artifact ([6](docs/decisions/0006-releases-and-deploys.md)).

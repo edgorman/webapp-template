@@ -5,8 +5,9 @@ import { useApp } from './context/AppContext'
 import { AppProvider } from './context/AppProvider'
 import type { RuntimeConfig } from './lib/config'
 import { releaseUrl } from './lib/format'
-import { resourceRoutes } from './gen/routes'
 import { Landing } from './pages/Landing'
+import { NoteEditor } from './pages/NoteEditor'
+import { NoteView } from './pages/NoteView'
 
 function NotFound() {
   return (
@@ -69,9 +70,9 @@ function App({ config }: { config: RuntimeConfig }) {
       <PageErrorBoundary pathname={pathname}>
         <Routes>
           <Route path="/" element={<Landing />} />
-          {resourceRoutes.map(({ path, element }) => (
-            <Route key={path} path={path} element={element} />
-          ))}
+          <Route path="/note/new" element={<NoteEditor />} />
+          <Route path="/note/:id" element={<NoteView />} />
+          <Route path="/note/:id/edit" element={<NoteEditor />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </PageErrorBoundary>

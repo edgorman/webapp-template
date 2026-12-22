@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
-import { errorMessage, newResourceLinks } from '../lib/api'
+import { errorMessage } from '../lib/api'
 import { releaseUrl } from '../lib/format'
 import { GoogleSignInButton } from './GoogleSignInButton'
 
@@ -119,11 +119,9 @@ export function AccountPanel({ onClose }: Props) {
             </div>
             {profileError && <p role="alert">{profileError}</p>}
             <UsernameForm key={profile?.username} />
-            {newResourceLinks.map(({ label, href }) => (
-              <Link key={href} to={href} className="btn btn-primary btn-block" onClick={onClose}>
-                {label}
-              </Link>
-            ))}
+            <Link to="/note/new" className="btn btn-primary btn-block" onClick={onClose}>
+              New note
+            </Link>
             <button type="button" className="btn btn-ghost btn-block" onClick={() => { signOut(); onClose() }}>
               Sign out
             </button>

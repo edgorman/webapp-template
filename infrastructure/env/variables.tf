@@ -67,14 +67,3 @@ variable "alert_client_error_count_threshold" {
   type        = number
   default     = 100
 }
-
-variable "firestore_indexes" {
-  description = "Composite Firestore indexes, keyed by name"
-  type = map(object({
-    collection = string
-    fields = list(object({
-      field_path = string
-      order      = string
-    }))
-  }))
-}

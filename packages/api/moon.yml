@@ -7,10 +7,7 @@ fileGroups:
   generated:
     - '/services/backend/oapi-codegen.yaml'
     - '/services/backend/internal/api/**/*'
-    - '/services/backend/internal/**/*_gen.go'
     - '/services/frontend/src/gen/**/*'
-    - '/infrastructure/env/firestore_indexes.auto.tfvars.json'
-    - '/README.md'
 
 tasks:
   install:
@@ -21,10 +18,9 @@ tasks:
   generate:
     script: |
       (cd ../../services/backend && go tool oapi-codegen -config oapi-codegen.yaml ../../packages/api/openapi.yaml)
-      (cd ../../services/backend && go run ./internal/resourcegen ../../packages/api/openapi.yaml ../..)
       npx openapi-typescript openapi.yaml -o ../../services/frontend/src/gen/schema.d.ts
     deps: ['install']
-    inputs: ['@group(sources)', '/services/backend/oapi-codegen.yaml', '/services/backend/go.mod', '/services/backend/internal/resourcegen/**/*', '/infrastructure/env/services.auto.tfvars.json']
+    inputs: ['@group(sources)', '/services/backend/oapi-codegen.yaml', '/services/backend/go.mod']
     options:
       cache: false
       runInCI: false
@@ -32,12 +28,11 @@ tasks:
     script: |
       npx openapi-typescript openapi.yaml -o ../../services/frontend/src/gen/schema.d.ts
       (cd ../../services/backend && go tool oapi-codegen -config oapi-codegen.yaml ../../packages/api/openapi.yaml)
-      (cd ../../services/backend && go run ./internal/resourcegen ../../packages/api/openapi.yaml ../..)
       root="$(git rev-parse --show-toplevel)"
-      paths="packages/api services/backend/internal services/frontend/src/gen infrastructure/env/firestore_indexes.auto.tfvars.json README.md"
+      paths="services/backend/internal/api services/frontend/src/gen"
       test -z "$(git -C "$root" status --porcelain -- $paths)" || { git -C "$root" status --porcelain -- $paths; git -C "$root" diff -- $paths | head -100; exit 1; }
     deps: ['install']
-    inputs: ['@group(sources)', '@group(generated)', '/services/backend/go.mod', '/services/backend/internal/resourcegen/**/*', '/infrastructure/env/services.auto.tfvars.json']
+    inputs: ['@group(sources)', '@group(generated)', '/services/backend/go.mod']
     options:
       cache: false
   breaking:

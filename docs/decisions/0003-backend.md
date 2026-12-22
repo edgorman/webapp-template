@@ -2,7 +2,7 @@
 
 ## Context
 
-The API is small and has one example resource, `notes`, generated from the spec ([2](0002-api-contract.md)). It has to stay safe by default as resources are added, and run cheaply on Cloud Run.
+The API is small and has one example resource, `notes`. It has to stay safe by default as resources are added, and run cheaply on Cloud Run.
 
 ## Decision
 
@@ -12,10 +12,10 @@ The API is small and has one example resource, `notes`, generated from the spec 
   - `internal/repository` holds the interfaces plus the `firestore`, `google` and `devauth` adapters.
   - `internal/service` is the HTTP layer.
 
-  Dependencies point inward; only `cmd` knows the concrete adapters. Each layer's `resources_gen.go` is generated; the rest is written by hand.
+  Dependencies point inward; only `cmd` knows the concrete adapters.
 - **Access is one table** (`internal/entity/access.go`).
   - Each (resource, action) pair is `public` (anyone) or `owner`. A pair the table doesn't list is refused, and there are no roles.
-  - A generated resource's pairs come from its operations' `x-access`. Its read access narrows to `owner` unless its `visibility` field is `public`.
+  - An item can narrow its own access: a note that isn't `public` is readable only by its owner (`Note.Permission`).
   - A refused read is a `404`, so a private note's existence is never confirmed. Only a visible note can produce a `403`.
   - Profiles aren't in the table: every profile write acts on the caller's own uid, and every profile read is public.
 - **Validation lives on the entities.** Setters trim and check each field, and repositories validate before every write.
@@ -37,5 +37,5 @@ The API is small and has one example resource, `notes`, generated from the spec 
 
 ## Consequences
 
-- **A new resource** is its schemas and paths in `openapi.yaml`, then `generate`, then its routes in `TestRouteAuthModes`. `DeleteUser` erases it with the rest of the account.
+- **A new resource** follows `note` through each layer, with a line in the access table and its routes in `TestRouteAuthModes`. It must also join `Repositories.DeleteOwned`, or deleting an account leaves its items behind.
 - **A credential's lifetime is the ID token's** (about an hour). The frontend signs in again when it lapses; a longer session needs a server-side session store.

@@ -18,7 +18,6 @@ One repository holds a Go API, a React frontend, an OpenAPI contract, Terraform 
   - A restored cache loses the shim's executable bit.
   - moon installing its own proto while a task is already calling a shim races it.
 - **`moon run :dev` runs the whole app locally:** root's Firestore emulator, `services/backend:dev` against it with `DEV_AUTH`, and `services/frontend:dev`, whose Vite server proxies `/api` the way the Worker does ([4](0004-frontend.md)).
-- **The README's architecture diagram is generated** by `resourcegen` from `infrastructure/env/services.auto.tfvars.json` and the spec's resources ([2](0002-api-contract.md)), so `packages/api:drift` fails when it falls behind.
 - **Renovate runs from `renovate.yaml`** with the GitHub PAT, hourly on Monday mornings.
   - **Minor, patch and digest updates merge themselves.** Renovate turns on GitHub's auto-merge, which squash-merges once the required checks pass. Each merge deploys to staging and joins the open release pull request, so production waits for that one merge ([6](0006-releases-and-deploys.md)).
     - A pull request must be up to date with `main`, and only Renovate updates its own. Each merge therefore waits for the next hourly run, and one run a week would merge one pull request a week.

@@ -8,7 +8,7 @@ The frontend is a single-page app that has to serve every environment from one b
 
 - **Hosting.** `services/frontend` builds to static `dist/`, served by a Cloudflare Worker with static assets.
   - `worker/index.js` runs first on every request except `/assets/*`, which stays free and outside the Worker's limits.
-  - The Worker serves `robots.txt` and `sitemap.xml`, puts a public item's title and description in the HTML a crawler receives, and marks every host other than production `noindex`. `src/gen/worker-resources.js` tells it which resources and fields to use.
+  - The Worker serves `robots.txt` and `sitemap.xml`, puts a public item's title and description in the HTML a crawler receives, and marks every host other than production `noindex`. The `resources` list at the top of the file says which resources and fields to use.
 - **The Worker is the API's only ingress.** It forwards `/api/*` to `backendUrl` without the prefix, so the browser calls its own origin. That gives two things:
   - **No CORS and an HttpOnly cookie.** The session cookie never needs `SameSite=None` ([3](0003-backend.md)).
   - **Signed requests.** Each request carries `X-Serverless-Authorization`, an ID token for `backendUrl`. The Worker signs a JWT with the `worker-<env>` key in its `GCP_INVOKER_KEY` secret, exchanges it at Google's token endpoint, and caches the result per isolate. Cloud Run checks this header and leaves `Authorization` for the app. A client's own copy of the header is dropped.
@@ -26,7 +26,7 @@ The frontend is a single-page app that has to serve every environment from one b
   - Signing out calls `DELETE /api/session` and `disableAutoSelect()`.
   - A tab signs itself out when the session expires or a request comes back `401`.
   - In `vite dev` without `VITE_GOOGLE_CLIENT_ID`, a **Sign in as a developer** button uses the local backend's `dev` token.
-- **Pages.** Each resource's feed, view and editor pages and their routes are generated into `src/gen` ([2](0002-api-contract.md)); `src/pages` holds the rest.
+- **Pages** live in `src/pages`, and `App.tsx` lists the routes. `src/gen` holds only the API types ([2](0002-api-contract.md)).
 - **Security headers.** `public/_headers` sets a Content-Security-Policy with no inline scripts. That is why the pre-paint theme script is its own file (`public/theme.js`).
 - **Smoke test.** `e2e/*.e2e.ts` is a read-only Playwright smoke test that runs against staging after each deploy. `npm test` doesn't pick it up.
 
