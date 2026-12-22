@@ -55,6 +55,7 @@ branches:
           - infrastructure / applied
           - pr-title
           - api-breaking
+          - behaviour-change
 
       enforce_admins: false
       required_linear_history: true

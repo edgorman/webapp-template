@@ -5,7 +5,7 @@ description: This repo's conventions for driving a pull request to green - what 
 
 # Stewarding a PR in this repo
 
-Rules live in the root `AGENTS.md` and their reasoning in `docs/decisions/`; this is only what to do. CI: `0005-ci.md`. Wire contract: `0002-api-contract.md`.
+Rules live in the root `AGENTS.md` and their reasoning in `docs/decisions/`; this is only what to do. CI: `0005-ci.md`. Wire contract: `0002-api-contract.md`. Business rules: `0008-behaviour-contract.md`.
 
 ## Before any push
 
@@ -20,7 +20,7 @@ moon ci --base origin/main packages/api:breaking
 
 ## Required checks
 
-Five checks are required (`.github/settings.yml`): `ci` and `infrastructure` from `.github/workflows/pull-request.yaml`, `infrastructure / applied`, and `pr-title` and `api-breaking` from `.github/workflows/conventions.yaml`. `ci` runs every affected moon task and ends with a summary of which failed.
+Six checks are required (`.github/settings.yml`): `ci` and `infrastructure` from `.github/workflows/pull-request.yaml`, `infrastructure / applied`, and `pr-title`, `api-breaking` and `behaviour-change` from `.github/workflows/conventions.yaml`. `ci` runs every affected moon task and ends with a summary of which failed.
 
 | Check | What a failure means | Fix |
 |---|---|---|
@@ -32,11 +32,12 @@ Five checks are required (`.github/settings.yml`): `ci` and `infrastructure` fro
 | `ci` → `root:markdown-lint` | A Markdown file breaks a markdownlint rule (`.markdownlint-cli2.jsonc`) | Run `npx markdownlint-cli2 "**/*.md"` and fix what it prints |
 | `ci` → `root:decision-links` | A Markdown file links a `docs/decisions/NNNN-*.md` that doesn't exist | Fix the link; the records are listed at the top of `AGENTS.md` |
 | `ci` → `root:go-version-sync` | `.prototools`'s `go` pin and `services/backend/go.mod`'s `go` line differ | Change both. Also bump `FROM golang:X-alpine` in `services/backend/Dockerfile` |
-| `ci` → `:test` | `go test` or Vitest | A real failure. Root-cause it |
+| `ci` → `:test` | `go test` or Vitest | A real failure. Root-cause it. If `TestFeatures` or `TestEmulatorFeatures` failed, the code breaks a business rule: fix the code, not the scenario |
 | `ci` → `services/backend:image` | The Docker build | Usually a Go version or a file missing from the build context |
 | `ci` → `packages/api:drift` | Generated output doesn't match `packages/api/openapi.yaml` | `moon run packages/api:generate`, then commit what it changed: `services/backend/internal/api` and `services/frontend/src/gen`. **Never hand-edit either** |
 | `pr-title` | The PR title isn't a Conventional Commit: `type(scope)?!?: description`, type one of `feat`, `fix`, `build`, `chore`, `ci`, `docs`, `perf`, `refactor`, `revert`, `style`, `test` (root `AGENTS.md`) | Edit the title. The check reruns on the edit, no push needed |
 | `api-breaking` → `packages/api:breaking` | `oasdiff` against `origin/main`'s spec found a wire break (a property or route removed, a type changed, ...) | Make the change additive (see `docs/decisions/0002-api-contract.md`). If the break is deliberate, ask the user: marking the PR breaking (`!` in the title or a `BREAKING CHANGE:` footer in the body) skips the check and bumps major. Local repro: `moon run packages/api:breaking` |
+| `behaviour-change` | The diff edits or removes a line of a `.feature` file or `features_test.go` | Put the line back, or ask the user whether the rule should change. Only once they agree, add a `Behaviour-Change: <rule ID> <why>` line to the PR body. The check reruns on the edit. Local repro: `git diff -b --merge-base origin/main -- 'services/*.feature' 'services/*features_test.go'` |
 | `infrastructure` | `moon query affected` failed because a `moon.yml` is invalid (`MOON_BASE=origin/main moon query affected` reproduces it), or `terraform init/plan` with real credentials failed | See below |
 | `infrastructure / applied` | `pending` ("Planned: comment /apply"): the plan has changes nobody has applied. `failure`: the apply failed | The user comments `/apply`; it is not yours to comment. After a failure, fix the cause, push, and tell the user to comment again |
 
@@ -74,6 +75,6 @@ The plan job posts its output as a PR comment. Read it:
 ## Never
 
 - Hand-edit `internal/api` or `src/gen`.
-- Skip, disable or loosen a test or check to get green, including editing `root:wire-types`'s grep or a task's `inputs` to dodge a failure.
+- Skip, disable or loosen a test or check to get green, including editing a scenario to match the code, or `root:wire-types`'s grep or a task's `inputs` to dodge a failure.
 - Add a `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md`. Any one of them makes Claude Code stop loading `AGENTS.md`.
 - Put a manifest (`go.mod`, `package.json`, ...) at the repository root.

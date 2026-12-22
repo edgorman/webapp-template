@@ -12,17 +12,15 @@ The API is small and has one example resource, `notes`. It has to stay safe by d
   - `internal/repository` holds the interfaces plus the `firestore`, `google` and `devauth` adapters.
   - `internal/service` is the HTTP layer.
 
-  Dependencies point inward; only `cmd` knows the concrete adapters.
+  Dependencies point inward; only `cmd` knows the concrete adapters, apart from the scenario tests ([8](0008-behaviour-contract.md)).
 - **Access is one table** (`internal/entity/access.go`).
   - Each (resource, action) pair is `public` (anyone) or `owner`. A pair the table doesn't list is refused, and there are no roles.
   - An item can narrow its own access: a note that isn't `public` is readable only by its owner (`Note.Permission`).
-  - A refused read is a `404`, so a private note's existence is never confirmed. Only a visible note can produce a `403`.
+  - What a refused caller sees is NOTES-1 and NOTES-2 in `features/notes.feature` ([8](0008-behaviour-contract.md)).
   - Profiles aren't in the table: every profile write acts on the caller's own uid, and every profile read is public.
 - **Validation lives on the entities.** Setters trim and check each field, and repositories validate before every write.
-  - Usernames are generated at first sign-in (three random words) and are unique through a reservation document keyed by the case-folded name, written in the same transaction as the profile.
-  - `me` is reserved.
-  - `PUT /users/me` leaves an omitted field as it is.
-  - `DELETE /users/me` (the account panel's "Delete account") erases everything the account owns, resource by resource, then the profile.
+  - Usernames are generated at first sign-in (three random words). They are unique (ACCOUNTS-1) through a reservation document keyed by the case-folded name, written in the same transaction as the profile.
+  - `DELETE /users/me` (ACCOUNTS-2, the account panel's "Delete account") goes resource by resource, then the profile, so a failed erasure can be retried.
 - **Listing.** Every list is newest first, with `(createdAt, id)` as the cursor, so items sharing a timestamp page cleanly. A page holds at most 50 items. Authors' usernames are resolved in one batched read.
 - **Authentication is stateless.** A Google ID token is verified on every request against `GOOGLE_CLIENT_ID`. It arrives in one of two ways:
   - **The browser's cookie.** `POST /session` verifies the token and sets it as the `session` cookie: `HttpOnly`, `SameSite=Strict`, `Secure` outside `ENVIRONMENT=local`, and expiring with the token. `DELETE /session` clears it. Script can't read it, and `SameSite=Strict` keeps other sites from sending it.
