@@ -52,7 +52,6 @@ Each app needs a staging and a production environment on GCP, plus a frontend on
   2. Asks for the project, region, names, domain and alert address. It creates the project and links billing if the project doesn't exist.
   3. Links to the three credentials and reads them: the OAuth client id, a fine-grained PAT (read and write on Variables, Contents, Pull requests, Workflows, Issues and Commit statuses) and a Cloudflare token (Workers Scripts edit, plus zone DNS and routes edit with a domain).
   4. Writes `infrastructure/config/*`, the repository's own name, description and visibility and `is_template: false` in `.github/settings.yml`, and the owner in `CODEOWNERS`.
-  5. Points the workflows at the template it was made from ([5](0005-ci.md)).
-  6. Runs root's `make init`, which applies with local state through an ignored `backend_override.tf`, then migrates the state into the bucket it created. It skips this when that state is already in the bucket, so a failed run can be repeated.
+  5. Runs root's `make init`, which applies with local state through an ignored `backend_override.tf`, then migrates the state into the bucket it created. It skips this when that state is already in the bucket, so a failed run can be repeated.
 
   The first push then deploys staging.

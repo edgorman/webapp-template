@@ -52,4 +52,3 @@ A PR that changes infrastructure holds the `infrastructure / applied` check unti
   - `infrastructure/env/firestore.tf`: an index for each query that filters and sorts.
 - **Remove notes.** Delete the same files and lines. The compiler and `tsc` find what's left.
 - **Add a Cloud Run service.** Add a line to `infrastructure/env/services.auto.tfvars.json` and a binary under `services/backend/cmd/`, and draw it in the README's diagram.
-
