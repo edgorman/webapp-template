@@ -37,5 +37,5 @@ The API is small and has one example resource, `notes`. It has to stay safe by d
 
 ## Consequences
 
-- **A new resource** follows `note` through each layer, with a line in the access table and its routes in `TestRouteAuthModes`. It must also join `Repositories.DeleteOwned`, or deleting an account leaves its items behind.
+- **A new resource** follows `note` through each layer, with a line in the access table and its routes in `TestRouteAuthModes`. It also joins `Repositories` and its `DeleteOwned`, so that deleting an account erases its items; `TestRepositories_DeleteOwnedReachesEveryResource` fails if it is missed.
 - **A credential's lifetime is the ID token's** (about an hour). The frontend signs in again when it lapses; a longer session needs a server-side session store.
