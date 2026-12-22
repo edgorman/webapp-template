@@ -1,8 +1,5 @@
-* @edgorman
-
-/services/backend/ @edgorman
-/services/frontend/ @edgorman
-/packages/api/ @edgorman
-/infrastructure/ @edgorman
+# What can change production, its credentials or who may read what. Everything else needs any one approval
+# (docs/decisions/0005-ci.md).
 /.github/ @edgorman
+/infrastructure/ @edgorman
 /services/backend/internal/entity/access.go @edgorman
