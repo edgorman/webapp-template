@@ -41,7 +41,7 @@ async function route(request, env, url, config, prod) {
   if (request.method === 'GET') {
     for (const resource of resources) {
       const id = new RegExp(`^/${resource.segment}/([^/]+)/?$`).exec(url.pathname)?.[1]
-      if (id && id !== 'new') return shell(request, env, config, resource, id)
+      if (id && id !== 'new') return shell(request, env, url, config, resource, id)
     }
   }
   return env.ASSETS.fetch(request)
@@ -138,8 +138,8 @@ function base64url(bytes) {
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 }
 
-async function shell(request, env, config, resource, encodedId) {
-  const [page, item] = await Promise.all([env.ASSETS.fetch(request), fetchPublic(env, config, resource, encodedId)])
+async function shell(request, env, url, config, resource, encodedId) {
+  const [page, item] = await Promise.all([env.ASSETS.fetch(request), fetchPublic(request, env, url, config, resource, encodedId)])
   if (!item || page.status !== 200) return page
   const headers = new Headers(page.headers)
   headers.delete('Content-Length')
@@ -148,9 +148,11 @@ async function shell(request, env, config, resource, encodedId) {
   return new Response(html, { status: 200, headers })
 }
 
-async function fetchPublic(env, config, resource, encodedId) {
+async function fetchPublic(request, env, url, config, resource, encodedId) {
   if (!config.backendUrl) return null
   try {
+    // Over the limit, the page still loads, without its preview.
+    if (await rateLimited(request, env, url)) return null
     const id = decodeURIComponent(encodedId)
     const signal = AbortSignal.timeout(SHELL_TIMEOUT_MS)
     const response = await backendFetch(env, config, new Request(`${config.backendUrl}/${resource.collection}/${encodeURIComponent(id)}`, { signal }))

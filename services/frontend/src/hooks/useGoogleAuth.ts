@@ -74,7 +74,7 @@ export interface UseGoogleAuthResult {
   error: string | null
   ready: boolean
   renderButton: (element: HTMLElement) => void
-  signOut: () => void
+  signOut: () => Promise<void>
   expire: () => boolean
 }
 
@@ -172,13 +172,18 @@ export function useGoogleAuth(sessions: SessionApi): UseGoogleAuthResult {
   }, [devSignIn, startSession])
 
   const signOut = useCallback(() => {
-    window.google?.accounts.id.disableAutoSelect()
-    clearSession()
-    // Pages reload what they show when the user goes, so the cookie has to go first.
-    sessions
-      .deleteSession()
-      .catch(() => {})
-      .finally(() => setSession(null))
+    // Script can't clear the cookie, so nobody is signed out until the backend has. Pages also reload
+    // what they show when the user goes.
+    return sessions.deleteSession().then(
+      () => {
+        window.google?.accounts.id.disableAutoSelect()
+        clearSession()
+        setSession(null)
+      },
+      () => {
+        throw new Error("Couldn't sign you out, so you're still signed in. Try again.")
+      },
+    )
   }, [sessions])
 
   const signedIn = useRef(!!restored)
