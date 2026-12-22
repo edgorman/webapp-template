@@ -27,12 +27,11 @@ Each app needs a staging and a production environment on GCP, plus a frontend on
   - Cloudflare can't federate with Google, so the account has a key. Terraform creates it and keeps it in `worker-invoker-key-<env>` in Secret Manager, readable by `github-deploy`, which sets it as the Worker's `GCP_INVOKER_KEY` on each deploy.
   - The private key is also in that environment's Terraform state. `github-plan` reads the state for every plan, and any workflow on this repository can assume it, so anyone who can run a workflow can read the key. An organization that enforces `iam.disableServiceAccountKeyCreation` must exempt the project.
   - Rotating it is `terraform apply -replace=google_service_account_key.worker` through CI, followed by a frontend deploy.
-- **Three CI identities, all through Workload Identity Federation** limited to this repository:
+- **Two CI identities, all through Workload Identity Federation** limited to this repository:
   - `github-plan`: viewer and security reviewer, for any workflow.
   - `github-deploy`: applies and deploys, only from `push-commit`, `promote-release` and `apply-infrastructure` on `main`, matched on `workflow_ref` ([5](0005-ci.md)).
     - `apply-infrastructure` runs on a comment, with the pull request's commit checked out. An admin's `/apply` therefore runs that commit's Terraform with `github-deploy` and the stored tokens, so review a pull request's Terraform before applying it.
-  - `github-renovate`: only `renovate.yaml` on `main`, and only for the PAT.
-- **Secrets.** The GitHub PAT and the Cloudflare API token are passed once at bootstrap, then live in Secret Manager and are read by `github-deploy` (and `github-renovate` for the PAT). Terraform writes them with write-only arguments, so they never reach the state that `github-plan` reads. Rotating one is `gcloud secrets versions add`. Root writes the rest of what the workflows need as Actions variables, including each environment's frontend URL (`STAGING_URL`, `PRODUCTION_URL`), which the smoke test targets.
+- **Secrets.** The GitHub PAT and the Cloudflare API token are passed once at bootstrap, then live in Secret Manager and are read by `github-deploy`. Terraform writes them with write-only arguments, so they never reach the state that `github-plan` reads. Rotating one is `gcloud secrets versions add`. Root writes the rest of what the workflows need as Actions variables, including each environment's frontend URL (`STAGING_URL`, `PRODUCTION_URL`), which the smoke test targets.
   - Every GCP job skips until `WORKLOAD_IDENTITY_PROVIDER` exists, so a new repository's pull request checks pass before bootstrap.
 - **Monitoring** per environment:
   - a `/health` uptime check every 15 minutes on each service. It is a `cloud_run_revision` check that signs in as the Monitoring service agent, which holds `run.routes.invoke` by default. If a project's agent lacks it, grant that agent `roles/run.invoker`.
@@ -50,7 +49,7 @@ Each app needs a staging and a production environment on GCP, plus a frontend on
 - **Bootstrap is one command**, `./infrastructure/bootstrap.sh`, and the only Terraform run by hand ([getting started](../getting-started.md)). It:
   1. Checks `gh`, `gcloud`, `terraform`, `jq` and `make`, and their sign-ins.
   2. Asks for the project, region, names, domain and alert address. It creates the project and links billing if the project doesn't exist.
-  3. Links to the three credentials and reads them: the OAuth client id, a fine-grained PAT (read and write on Variables, Contents, Pull requests, Workflows, Issues and Commit statuses) and a Cloudflare token (Workers Scripts edit, plus zone DNS and routes edit with a domain).
+  3. Links to the three credentials and reads them: the OAuth client id, a fine-grained PAT (read and write on Variables, Contents, Pull requests, Workflows and Issues) and a Cloudflare token (Workers Scripts edit, plus zone DNS and routes edit with a domain).
   4. Writes `infrastructure/config/*`, the repository's own name, description and visibility and `is_template: false` in `.github/settings.yml`, and the owner in `CODEOWNERS`.
   5. Runs root's `make init`, which applies with local state through an ignored `backend_override.tf`, then migrates the state into the bucket it created. It skips this when that state is already in the bucket, so a failed run can be repeated.
 

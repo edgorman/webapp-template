@@ -14,14 +14,6 @@ resource "google_service_account" "github_deploy" {
   depends_on = [google_project_service.services]
 }
 
-resource "google_service_account" "github_renovate" {
-  project      = google_project.project.project_id
-  account_id   = "github-renovate"
-  display_name = "GitHub Actions - Renovate (main)"
-
-  depends_on = [google_project_service.services]
-}
-
 locals {
   repository = "${var.github_repository_owner}/${var.github_repository_name}"
 
@@ -93,12 +85,6 @@ resource "google_service_account_iam_member" "github_plan_wif" {
   member             = "principalSet://iam.googleapis.com/${google_iam_workload_identity_pool.github_pool.name}/attribute.repository/${local.repository}"
 }
 
-resource "google_service_account_iam_member" "github_renovate_wif" {
-  service_account_id = google_service_account.github_renovate.name
-  role               = "roles/iam.workloadIdentityUser"
-  member             = "principalSet://iam.googleapis.com/${google_iam_workload_identity_pool.github_pool.name}/attribute.workflow_ref/${local.repository}/.github/workflows/renovate.yaml@refs/heads/main"
-}
-
 resource "google_service_account_iam_member" "github_deploy_wif" {
   for_each = toset([
     "push-commit.yaml",
@@ -116,7 +102,6 @@ locals {
     WORKLOAD_IDENTITY_PROVIDER = google_iam_workload_identity_pool_provider.github_provider.name
     PLAN_SERVICE_ACCOUNT       = google_service_account.github_plan.email
     DEPLOY_SERVICE_ACCOUNT     = google_service_account.github_deploy.email
-    RENOVATE_SERVICE_ACCOUNT   = google_service_account.github_renovate.email
     CLOUDFLARE_ACCOUNT_ID      = var.cloudflare_account_id
     GOOGLE_CLIENT_ID           = var.google_client_id
     GCP_PROJECT_ID             = var.gcp_project_id

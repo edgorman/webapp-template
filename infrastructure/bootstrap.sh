@@ -58,7 +58,7 @@ Three credentials come next. Neither token is stored in the repository: Terrafor
 1. A Google OAuth client (type Web application) with JavaScript origins http://localhost:5173 and your site URLs:
    https://console.cloud.google.com/auth/clients/create?project=$project
 2. A fine-grained GitHub token for $owner/$repo with read and write on Variables, Contents, Pull requests,
-   Workflows, Issues and Commit statuses:
+   Workflows and Issues:
    https://github.com/settings/personal-access-tokens/new
 3. A Cloudflare API token with Workers Scripts edit${zone:+, plus Zone DNS edit and Workers Routes edit on $zone}:
    https://dash.cloudflare.com/profile/api-tokens
@@ -138,7 +138,10 @@ Done. Commit and push to main, and the first push deploys staging:
 
 Use -u, not -A: everything written here is already tracked, so a file you saved a token in stays out of the commit.
 
-Install the Settings app (https://github.com/apps/settings) so .github/settings.yml protects main.
+Install these GitHub apps on this repository only ("Only select repositories"):
+  https://github.com/apps/settings          applies .github/settings.yml, which protects main
+  https://github.com/apps/renovate          opens dependency updates
+  https://github.com/apps/renovate-approve  approves the updates Renovate may merge by itself
 EOF
 if [ "$private" = true ]; then
   echo 'This repository is private: GitHub only protects main there on a paid plan. If you make it public, set private: false in .github/settings.yml first.'

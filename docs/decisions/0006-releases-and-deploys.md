@@ -10,6 +10,10 @@
   1. Builds and deploys every service to staging. The backend image goes to Artifact Registry as `<service>:<sha>`; the frontend bundle goes to the frontend bucket under `<sha>/` and is deployed to `<app_name>-stag`.
   2. Runs the Playwright smoke test against staging.
   3. Runs release-please, which opens or updates the release pull request.
+- **The frontend's npm packages never run beside credentials.** Their updates can merge themselves ([1](0001-repository-and-toolchain.md)), and a package's code runs when it is installed and when it builds.
+  - `frontend-build` has no cloud access and hands the bundle to the deploy job as a workflow artifact.
+  - The deploy jobs install only `wrangler`, from the repository root. Inside `services/frontend`, npm would install every frontend package too.
+  - A hostile package could still change the bundle itself. Before staging only the wait on new releases guards against that ([1](0001-repository-and-toolchain.md)), and security updates skip it. Before production there is also the release pull request, which gives time to hear of a bad package but doesn't show one.
 - **Every merge builds everything.** Building only what changed needed a diff base, artifacts copied from commit to commit and a separate release workflow, to save a short rebuild.
 - **Infrastructure is applied on the pull request** ([5](0005-ci.md)), except on a repository's first deploy. When no `push-commit.yaml` run has succeeded yet, the run applies root and staging first.
 - **release-please cuts releases** from Conventional Commit subjects (types in `AGENTS.md`). It runs with the GitHub PAT, so its pull request triggers the checks.

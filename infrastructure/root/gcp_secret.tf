@@ -17,15 +17,10 @@ resource "google_secret_manager_secret_version" "github_provider_token_v1" {
 }
 
 resource "google_secret_manager_secret_iam_member" "github_provider_token_accessors" {
-  for_each = {
-    deploy   = google_service_account.github_deploy.email
-    renovate = google_service_account.github_renovate.email
-  }
-
   project   = google_project.project.project_id
   secret_id = google_secret_manager_secret.github_provider_token.secret_id
   role      = "roles/secretmanager.secretAccessor"
-  member    = "serviceAccount:${each.value}"
+  member    = "serviceAccount:${google_service_account.github_deploy.email}"
 }
 
 resource "google_secret_manager_secret" "cloudflare_api_token" {
