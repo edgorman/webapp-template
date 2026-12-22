@@ -24,14 +24,15 @@ ask_secret() { # ask_secret VAR "Question"
   printf -v "$1" '%s' "$reply"
 }
 
-repo_json=$(gh repo view --json owner,name)
+repo_json=$(gh repo view --json owner,name,description,isPrivate)
 owner=$(jq -r .owner.login <<<"$repo_json")
 repo=$(jq -r .name <<<"$repo_json")
+private=$(jq -r .isPrivate <<<"$repo_json")
 template=$(gh api "repos/$owner/$repo" --jq '.template_repository.full_name // empty')
 echo "Bootstrapping $owner/$repo${template:+, made from $template}."
 echo
 
-ask project 'GCP project id' "$repo"
+ask project 'GCP project id (globally unique)' "$repo"
 ask region 'GCP region' 'europe-west1'
 ask app_name 'App name (lowercase, hyphens; names the Workers)' "$repo"
 ask site_name 'Site name (shown in titles)' "$repo"
@@ -62,6 +63,11 @@ Three credentials come next. Neither token is stored in the repository: Terrafor
    https://github.com/settings/personal-access-tokens/new
 3. A Cloudflare API token with Workers Scripts edit${zone:+, plus Zone DNS edit and Workers Routes edit on $zone}:
    https://dash.cloudflare.com/profile/api-tokens
+
+EOF
+[ -n "$zone" ] || cat <<EOF
+Without a zone, each Worker is served at <name>.<your-subdomain>.workers.dev, so the Cloudflare account needs a
+workers.dev subdomain: dashboard, Workers & Pages, and set one if it has none.
 
 EOF
 ask client_id 'Google OAuth client id'
@@ -105,9 +111,17 @@ done
 
 terraform fmt -recursive infrastructure/config >/dev/null
 
-sed -i.bak -e "s/^  name: .*/  name: $repo/" -e 's/^  is_template: true/  is_template: false/' .github/settings.yml
+# The Settings app enforces this file, so it has to match the repository: its visibility above all.
+description=$(jq '.description // ""' <<<"$repo_json") private=$private repo=$repo awk '
+  /^  name: / { print "  name: " ENVIRON["repo"]; next }
+  /^  description: / { print "  description: " ENVIRON["description"]; next }
+  /^  is_template: / { print "  is_template: false"; next }
+  /^  private: / { print "  private: " ENVIRON["private"]; next }
+  { print }
+' .github/settings.yml >.github/settings.yml.new
+mv .github/settings.yml.new .github/settings.yml
 sed -i.bak -E "s/@[A-Za-z0-9-]+/@$owner/g" .github/CODEOWNERS
-rm -f .github/settings.yml.bak .github/CODEOWNERS.bak
+rm -f .github/CODEOWNERS.bak
 
 if [ -n "$template" ]; then
   # Call the template's workflows and actions instead of keeping copies (docs/decisions/0005-ci.md).
@@ -133,7 +147,12 @@ cat <<EOF
 
 Done. Commit and push to main, and the first push deploys staging:
 
-  git add -A && git commit -m 'chore: bootstrap' && git push
+  git add -u && git commit -m 'chore: bootstrap' && git push
+
+Use -u, not -A: everything written here is already tracked, so a file you saved a token in stays out of the commit.
 
 Install the Settings app (https://github.com/apps/settings) so .github/settings.yml protects main.
 EOF
+if [ "$private" = true ]; then
+  echo 'This repository is private: GitHub only protects main there on a paid plan. If you make it public, set private: false in .github/settings.yml first.'
+fi

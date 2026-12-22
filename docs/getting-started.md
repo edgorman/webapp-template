@@ -15,7 +15,7 @@ Open <http://localhost:5173>. Without `VITE_GOOGLE_CLIENT_ID`, the account panel
 
 ## 2. Deploy it (about 13 minutes)
 
-You need `gh`, `gcloud`, `terraform`, `jq` and `make`, signed in with `gh auth login`, `gcloud auth login` and `gcloud auth application-default login`. You also need a Cloudflare account, and a GCP billing account if the project doesn't exist yet.
+You need `gh`, `gcloud`, `terraform`, `jq` and `make`, signed in with `gh auth login`, `gcloud auth login` and `gcloud auth application-default login`. You also need a Cloudflare account, with a workers.dev subdomain if you won't use a domain (Cloudflare dashboard, **Workers & Pages**), and a GCP billing account if the project doesn't exist yet.
 
 From your new repository's root:
 
@@ -37,7 +37,7 @@ The script then:
 2. Points every workflow at the template's reusable workflows, pinned to a commit, and deletes the copied actions ([5](decisions/0005-ci.md)).
 3. Applies `infrastructure/root` with local state, then moves the state into the bucket it created ([7](decisions/0007-infrastructure.md)).
 
-Commit and push the result. The push applies staging's infrastructure, deploys both services and runs the smoke test. Install the [Settings app](https://github.com/apps/settings) so `.github/settings.yml` protects `main`.
+Commit and push the result with `git add -u`, as the script prints. Everything it writes is already tracked, so a file you saved a token in stays out of the commit. The push applies staging's infrastructure, deploys both services and runs the smoke test. Install the [Settings app](https://github.com/apps/settings) so `.github/settings.yml` protects `main`. On a private repository that needs a paid GitHub plan ([5](decisions/0005-ci.md)).
 
 ## 3. Ship to production
 
