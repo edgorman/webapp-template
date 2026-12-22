@@ -9,13 +9,122 @@ concurrency:
   group: pull-request-root-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
-permissions: {}
+permissions:
+  contents: read
 
 jobs:
-  pull-request:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: moonrepo/setup-toolchain@966619d7b96f9e64b8b672ae3e1f70dc3aeb6dfc # v0.6.5
+        with:
+          auto-install: true
+          auto-setup: true
+          # proto-shim EACCES otherwise (docs/decisions/0001-repository-and-toolchain.md).
+          cache: false
+      - name: Start the Firestore emulator
+        shell: bash
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/firestore-emulator.jar" \
+            https://storage.googleapis.com/firebase-preview-drop/emulator/cloud-firestore-emulator-v1.22.0.jar
+          echo "9b6498b7f62714d67f48f59b3818883cd682dbcd46b9f59511de81c97bb5166c  $RUNNER_TEMP/firestore-emulator.jar" | sha256sum -c -
+          nohup "$JAVA_HOME_21_X64/bin/java" -jar "$RUNNER_TEMP/firestore-emulator.jar" --host=127.0.0.1 --port=8081 > "$RUNNER_TEMP/firestore-emulator.log" 2>&1 &
+          timeout 60 bash -c 'until curl -sf http://127.0.0.1:8081 > /dev/null; do sleep 1; done'
+      - run: moon ci
+        env:
+          MOON_BASE: origin/main
+          FIRESTORE_EMULATOR_HOST: 127.0.0.1:8081
+          # A pull request marked breaking may break the API, so the api-breaking job decides.
+          API_BREAKING: skip
+
+  infrastructure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
       id-token: write
       pull-requests: write
       statuses: write
-    uses: $/.github/workflows/reusable-pull-request.yaml
+    env:
+      RELEASE: ${{ startsWith(github.head_ref, 'release-please--') }}
+      TF_VAR_google_client_id: ${{ vars.GOOGLE_CLIENT_ID }}
+      TF_VAR_ci_service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}
+      TF_VAR_github_provider_token: ''
+      TF_VAR_cloudflare_api_token: plan-only-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: moonrepo/setup-toolchain@966619d7b96f9e64b8b672ae3e1f70dc3aeb6dfc # v0.6.5
+        with:
+          auto-install: false
+          cache: false
+      - id: affected
+        name: Find the stacks to plan
+        if: vars.WORKLOAD_IDENTITY_PROVIDER != ''
+        shell: bash
+        env:
+          MOON_BASE: origin/main
+          # Query with moon alone, without installing the toolchain.
+          MOON_TOOLCHAIN_FORCE_GLOBALS: 'true'
+          MOON_SKIP_SETUP_TOOLCHAIN: 'true'
+        run: |
+          stacks=$(moon query affected | jq -c '[(.tasks // {}) | keys[] | capture("^deploy-(?<stack>.+):plan$").stack]')
+          if [ "$RELEASE" = true ]; then stacks=$(jq -c '. + ["prod"] | unique' <<<"$stacks"); fi
+          echo "Planning $stacks"
+          echo "stacks=$stacks" >> "$GITHUB_OUTPUT"
+      - name: Authenticate to Google Cloud
+        if: vars.WORKLOAD_IDENTITY_PROVIDER != '' && steps.affected.outputs.stacks != '[]'
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
+        with:
+          workload_identity_provider: ${{ vars.WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.PLAN_SERVICE_ACCOUNT }}
+      - id: root
+        name: Plan root
+        if: contains(fromJSON(steps.affected.outputs.stacks || '[]'), 'root')
+        uses: $/.github/actions/terraform-plan
+        with:
+          terraform_directory: 'infrastructure/root'
+          config_directory: 'infrastructure/config/root'
+          github_token: ${{ github.token }}
+      - id: stag
+        name: Plan stag
+        if: contains(fromJSON(steps.affected.outputs.stacks || '[]'), 'stag')
+        uses: $/.github/actions/terraform-plan
+        with:
+          terraform_directory: 'infrastructure/env'
+          config_directory: 'infrastructure/config/stag'
+          github_token: ${{ github.token }}
+      - id: prod
+        name: Plan prod
+        if: contains(fromJSON(steps.affected.outputs.stacks || '[]'), 'prod')
+        uses: $/.github/actions/terraform-plan
+        with:
+          terraform_directory: 'infrastructure/env'
+          config_directory: 'infrastructure/config/prod'
+          github_token: ${{ github.token }}
+      - name: Report whether the infrastructure changes are applied
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          ROOT: ${{ steps.root.outputs.changes }}
+          STAG: ${{ steps.stag.outputs.changes }}
+          PROD: ${{ steps.prod.outputs.changes }}
+        run: |
+          latest=$(gh api "repos/$REPO/commits/$SHA/statuses" --jq '[.[] | select(.context == "infrastructure / applied")][0].description // ""')
+          [ "$latest" = Applying ] && exit 0
+          if [ "$RELEASE" = true ]; then pending=$PROD; elif [ "$ROOT" = true ] || [ "$STAG" = true ]; then pending=true; fi
+          if [ "${pending:-}" = true ]; then
+            state=pending description='Planned: comment /apply'
+          else
+            state=success description='No infrastructure changes'
+          fi
+          gh api "repos/$REPO/statuses/$SHA" -f state="$state" -f context='infrastructure / applied' -f description="$description" -f target_url="$GITHUB_SERVER_URL/$REPO/actions/runs/$GITHUB_RUN_ID"

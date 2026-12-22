@@ -41,7 +41,7 @@ flowchart LR
 | `services/frontend` | Vite/React single-page app on a Cloudflare Worker, which is also the API's only ingress |
 | `packages/api` | OpenAPI API contract; `moon run packages/api:generate` writes the Go server interface and the TypeScript types |
 | `infrastructure` | Terraform for the shared root, staging and prod environments (GCP, Cloudflare, GitHub) |
-| `.github` | Reusable workflows and composite actions, which projects made from the template call pinned to a commit: PR checks, staging deploy on merge, release PR and promotion to prod |
+| `.github` | Workflows and composite actions: PR checks, staging deploy on merge, release PR and promotion to prod |
 | `docs/decisions` | Why things are the way they are |
 
 Every merge to `main` deploys to staging; production releases are cut by merging release-please's release PR. Infrastructure is applied by an admin commenting `/apply` on the PR that changes it, and on the release PR for production. Nothing is ever applied or deployed by hand.

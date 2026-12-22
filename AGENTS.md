@@ -20,7 +20,7 @@ Claude Code loads this file through its `agents-md` plugin, but only while the r
 | `services/frontend` | Vite/React app on a Cloudflare Worker with static assets |
 | `packages/api` | `openapi.yaml`, the contract both services generate from |
 | `infrastructure` | Terraform: `root` once per app, `env` once per environment, `config/` per root; `bootstrap.sh` |
-| `.github` | Thin caller workflows, the `reusable-*` workflows they call, composite actions, `settings.yml` (branch protection) |
+| `.github` | Workflows, composite actions, `settings.yml` (branch protection) |
 | `docs/decisions` | The decision records |
 
 ## Commands
@@ -49,7 +49,6 @@ In a Claude Code cloud session, `.claude/hooks/session-start.sh` installs the to
 - Add a resource by declaring it in `openapi.yaml`, generating the types, then writing each layer by hand the way `note` does ([getting started](docs/getting-started.md#4-make-it-yours) lists the files). Every resource action needs a line in `services/backend/internal/entity/access.go` ([3](docs/decisions/0003-backend.md)).
 - Update the README's architecture diagram when you add a service or a Firestore collection.
 - The browser reaches the backend only through the Worker's `/api`. Never make Cloud Run public or add CORS ([4](docs/decisions/0004-frontend.md)).
-- Change CI in the `reusable-*` workflows and composite actions, never in a caller beyond its triggers ([5](docs/decisions/0005-ci.md)).
 - Never rebuild for production; promote the commit's artifact ([6](docs/decisions/0006-releases-and-deploys.md)).
 - Keep manifests with their code, never at the repository root ([1](docs/decisions/0001-repository-and-toolchain.md)).
 - Never add a `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md`. Any one of them makes Claude Code ignore this file.

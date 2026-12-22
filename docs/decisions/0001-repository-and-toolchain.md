@@ -22,7 +22,8 @@ One repository holds a Go API, a React frontend, an OpenAPI contract, Terraform 
   - **Minor, patch and digest updates merge themselves.** Renovate turns on GitHub's auto-merge, which squash-merges once the required checks pass. Each merge deploys to staging and joins the open release pull request, so production waits for that one merge ([6](0006-releases-and-deploys.md)).
     - A pull request must be up to date with `main`, and only Renovate updates its own. Each merge therefore waits for the next hourly run, and one run a week would merge one pull request a week.
     - An npm release has to be three days old.
-  - **A person merges** majors, Terraform providers (their plan needs reading) and the template's CI pin (a pull request doesn't run the deploy workflows).
+  - **A person merges** majors and Terraform providers (their plan needs reading).
+  - A pull request doesn't run the deploy workflows, so a bad bump to an action only they use shows up when the merge deploys to staging, before it can reach production.
   - It opens one grouped `build(deps):` PR per area: `backend-deps`, `frontend-deps`, `infrastructure-deps` and `ci-deps`.
   - A pin no package manager covers has a `# renovate:` comment on the line above.
   - Dependabot alerts stay on; its version updates are off.

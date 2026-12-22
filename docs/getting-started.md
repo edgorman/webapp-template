@@ -34,8 +34,7 @@ The script asks for the project, region, names and an optional domain. If the pr
 The script then:
 
 1. Writes `infrastructure/config/*`, `.github/settings.yml` and `CODEOWNERS`.
-2. Points every workflow at the template's reusable workflows, pinned to a commit, and deletes the copied actions ([5](decisions/0005-ci.md)).
-3. Applies `infrastructure/root` with local state, then moves the state into the bucket it created ([7](decisions/0007-infrastructure.md)).
+2. Applies `infrastructure/root` with local state, then moves the state into the bucket it created ([7](decisions/0007-infrastructure.md)).
 
 Commit and push the result with `git add -u`, as the script prints. Everything it writes is already tracked, so a file you saved a token in stays out of the commit. The push applies staging's infrastructure, deploys both services and runs the smoke test. Install the [Settings app](https://github.com/apps/settings) so `.github/settings.yml` protects `main`. On a private repository that needs a paid GitHub plan ([5](decisions/0005-ci.md)).
 
@@ -53,4 +52,4 @@ A PR that changes infrastructure holds the `infrastructure / applied` check unti
   - `infrastructure/env/firestore.tf`: an index for each query that filters and sorts.
 - **Remove notes.** Delete the same files and lines. The compiler and `tsc` find what's left.
 - **Add a Cloud Run service.** Add a line to `infrastructure/env/services.auto.tfvars.json` and a binary under `services/backend/cmd/`, and draw it in the README's diagram.
-- **Take template updates.** Renovate opens a PR that moves the workflows' pinned commit forward. Its diff is the template's changes to CI.
+

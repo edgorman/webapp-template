@@ -50,11 +50,11 @@ branches:
       required_status_checks:
         strict: true
         contexts:
-          - pull-request / ci
-          - pull-request / infrastructure
+          - ci
+          - infrastructure
           - infrastructure / applied
-          - conventions / pr-title
-          - conventions / api-breaking
+          - pr-title
+          - api-breaking
 
       enforce_admins: false
       required_linear_history: true

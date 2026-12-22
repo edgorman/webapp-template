@@ -10,10 +10,52 @@ concurrency:
   group: conventions-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
-permissions: {}
+permissions:
+  contents: read
 
 jobs:
-  conventions:
-    permissions:
-      contents: read
-    uses: $/.github/workflows/reusable-conventions.yaml
+  pr-title:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Conventional Commit title
+        shell: bash
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          re='^(feat|fix|build|chore|ci|docs|perf|refactor|revert|style|test)(\([^)]+\))?!?: .+'
+          if [[ ! "$TITLE" =~ $re ]]; then
+            echo "::error::PR title '$TITLE' is not a Conventional Commit: type(scope)?!?: description, with type one of feat, fix, build, chore, ci, docs, perf, refactor, revert, style, test."
+            exit 1
+          fi
+
+  api-breaking:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - id: marked
+        name: Look for a breaking-change marker
+        shell: bash
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          re='^[a-z]+(\([^)]+\))?!:'
+          if [[ "$TITLE" =~ $re ]] || grep -qE '^BREAKING[ -]CHANGE:' <<<"$BODY"; then
+            echo "Marked breaking; skipping the API breaking-change check."
+            echo 'breaking=true' >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.marked.outputs.breaking != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - if: steps.marked.outputs.breaking != 'true'
+        uses: moonrepo/setup-toolchain@966619d7b96f9e64b8b672ae3e1f70dc3aeb6dfc # v0.6.5
+        with:
+          auto-install: true
+          auto-setup: true
+          cache: false
+      - if: steps.marked.outputs.breaking != 'true'
+        run: moon ci packages/api:breaking
+        env:
+          MOON_BASE: origin/main

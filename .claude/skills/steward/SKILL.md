@@ -20,7 +20,7 @@ moon ci --base origin/main packages/api:breaking
 
 ## Required checks
 
-Five checks are required (`.github/settings.yml`): `pull-request / ci` and `pull-request / infrastructure` from `.github/workflows/reusable-pull-request.yaml`, `infrastructure / applied`, and `conventions / pr-title` and `conventions / api-breaking` from `.github/workflows/reusable-conventions.yaml`. `ci` runs every affected moon task and ends with a summary of which failed.
+Five checks are required (`.github/settings.yml`): `ci` and `infrastructure` from `.github/workflows/pull-request.yaml`, `infrastructure / applied`, and `pr-title` and `api-breaking` from `.github/workflows/conventions.yaml`. `ci` runs every affected moon task and ends with a summary of which failed.
 
 | Check | What a failure means | Fix |
 |---|---|---|
@@ -40,7 +40,7 @@ Five checks are required (`.github/settings.yml`): `pull-request / ci` and `pull
 | `infrastructure` | `moon query affected` failed because a `moon.yml` is invalid (`MOON_BASE=origin/main moon query affected` reproduces it), or `terraform init/plan` with real credentials failed | See below |
 | `infrastructure / applied` | `pending` ("Planned: comment /apply"): the plan has changes nobody has applied. `failure`: the apply failed | The user comments `/apply`; it is not yours to comment. After a failure, fix the cause, push, and tell the user to comment again |
 
-**`security / scan` is advisory.** It isn't a required check, but it starts from no findings, so a red one is new. Fix what the diff caused, and mention anything else in the PR (`docs/decisions/0005-ci.md`).
+**`scan` is advisory.** It isn't a required check, but it starts from no findings, so a red one is new. Fix what the diff caused, and mention anything else in the PR (`docs/decisions/0005-ci.md`).
 
 **Toolchain errors are not test failures.** `proto-shim: ... Permission denied (os error 13)` is the known toolchain bug that `cache: false` and `moon setup` work around in every job (`docs/decisions/0001-repository-and-toolchain.md`). If it shows up anyway, it failed before any task ran, so one re-run is allowed.
 

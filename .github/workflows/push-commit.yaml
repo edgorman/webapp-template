@@ -11,12 +11,196 @@ concurrency:
   # Every commit deploys in turn; by default a newer run replaces a waiting one, even a release's.
   queue: max
 
-permissions: {}
+permissions:
+  contents: read
 
 jobs:
-  push-commit:
+  setup:
+    if: vars.WORKLOAD_IDENTITY_PROVIDER != ''
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       actions: read
       id-token: write
-    uses: $/.github/workflows/reusable-push-commit.yaml
+    outputs:
+      services: ${{ steps.commit.outputs.services }}
+      release: ${{ steps.commit.outputs.release }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: commit
+        name: Read the commit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          services=$(jq -c '.services | keys' infrastructure/env/services.auto.tfvars.json)
+          deployed=$(gh run list --workflow push-commit.yaml --branch main --status success --limit 1 --json databaseId --jq 'length > 0')
+          # Merging the release pull request is the only thing that changes the manifest.
+          release=false
+          if git rev-parse -q --verify HEAD~1 >/dev/null && ! git diff --quiet HEAD~1 -- .github/.release-please-manifest.json; then
+            release=true
+          fi
+          printf '%s\n' "services=$services" "deployed=$deployed" "release=$release" | tee -a "$GITHUB_OUTPUT"
+      # Infrastructure is applied on its pull request (docs/decisions/0005-ci.md), which a repository's
+      # first deploy never had.
+      - name: Authenticate to Google Cloud
+        if: steps.commit.outputs.deployed == 'false'
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
+        with:
+          workload_identity_provider: ${{ vars.WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}
+      - id: secrets
+        if: steps.commit.outputs.deployed == 'false'
+        uses: google-github-actions/get-secretmanager-secrets@bc9c54b29fdffb8a47776820a7d26e77b379d262 # v3.0.0
+        with:
+          secrets: |-
+            github_provider_token: projects/${{ vars.GCP_PROJECT_ID }}/secrets/github_provider_token/versions/latest
+            cloudflare_api_token: projects/${{ vars.GCP_PROJECT_ID }}/secrets/cloudflare_api_token/versions/latest
+      - name: Apply root
+        if: steps.commit.outputs.deployed == 'false'
+        uses: $/.github/actions/terraform-apply
+        with:
+          terraform_directory: 'infrastructure/root'
+          config_directory: 'infrastructure/config/root'
+        env:
+          TF_VAR_github_provider_token: ${{ steps.secrets.outputs.github_provider_token }}
+          TF_VAR_cloudflare_api_token: ${{ steps.secrets.outputs.cloudflare_api_token }}
+      - name: Apply stag
+        if: steps.commit.outputs.deployed == 'false'
+        uses: $/.github/actions/terraform-apply
+        with:
+          terraform_directory: 'infrastructure/env'
+          config_directory: 'infrastructure/config/stag'
+        env:
+          TF_VAR_google_client_id: ${{ vars.GOOGLE_CLIENT_ID }}
+          TF_VAR_ci_service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}
+
+  services:
+    name: services-${{ matrix.service }}
+    needs: setup
+    strategy:
+      fail-fast: false
+      matrix:
+        service: ${{ fromJSON(needs.setup.outputs.services) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      SERVICE: ${{ matrix.service }}
+      PROJECT: ${{ vars.GCP_PROJECT_ID }}
+      REGION: ${{ vars.GCP_REGION }}
+      IMAGE: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/backend/${{ matrix.service }}:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
+        with:
+          workload_identity_provider: ${{ vars.WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}
+      - name: Build and push the image
+        run: |
+          docker build --build-arg COMMIT_SHA="$GITHUB_SHA" --build-arg CMD="$SERVICE" -t "$IMAGE" services/backend
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+          docker push "$IMAGE"
+      - name: Deploy to staging
+        run: gcloud run deploy "$SERVICE-stag" --image="$IMAGE" --region="$REGION" --project="$PROJECT" --quiet
+
+  services-frontend:
+    needs: setup
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/frontend-node
+      - name: Build
+        working-directory: services/frontend
+        env:
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+        run: npm ci && npm run build
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
+        with:
+          workload_identity_provider: ${{ vars.WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}
+      - name: Publish the bundle for promotion
+        env:
+          PROJECT: ${{ vars.GCP_PROJECT_ID }}
+        run: gcloud storage rsync --recursive services/frontend/dist "gs://$PROJECT-frontend/$GITHUB_SHA"
+      - uses: $/.github/actions/frontend-deploy
+        with:
+          environment: stag
+          app_name: ${{ vars.APP_NAME }}
+          gcp_project_id: ${{ vars.GCP_PROJECT_ID }}
+          gcp_region: ${{ vars.GCP_REGION }}
+          cloudflare_account_id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          site_url: ${{ vars.PRODUCTION_URL }}
+          site_name: ${{ vars.SITE_NAME }}
+
+  smoke:
+    needs: [services, services-frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: services/frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/frontend-node
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test
+        env:
+          SMOKE_BASE_URL: ${{ vars.STAGING_URL }}
+
+  release-please:
+    needs: [setup, smoke]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
+        with:
+          workload_identity_provider: ${{ vars.WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}
+      - id: secrets
+        uses: google-github-actions/get-secretmanager-secrets@bc9c54b29fdffb8a47776820a7d26e77b379d262 # v3.0.0
+        with:
+          secrets: |-
+            release_please_token: projects/${{ vars.GCP_PROJECT_ID }}/secrets/github_provider_token/versions/latest
+      - id: release
+        uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+        with:
+          token: ${{ steps.secrets.outputs.release_please_token }}
+          # Only the release commit's own run tags it, because only that run has built its artifacts.
+          skip-github-release: ${{ needs.setup.outputs.release != 'true' }}
+          config-file: .github/release-please-config.json
+          manifest-file: .github/.release-please-manifest.json
+
+  promote:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    permissions:
+      contents: read
+      id-token: write
+    uses: $/.github/workflows/promote-release.yaml
+    with:
+      tag: ${{ needs.release-please.outputs.tag_name }}
+      sha: ${{ github.sha }}

@@ -28,8 +28,7 @@ repo_json=$(gh repo view --json owner,name,description,isPrivate)
 owner=$(jq -r .owner.login <<<"$repo_json")
 repo=$(jq -r .name <<<"$repo_json")
 private=$(jq -r .isPrivate <<<"$repo_json")
-template=$(gh api "repos/$owner/$repo" --jq '.template_repository.full_name // empty')
-echo "Bootstrapping $owner/$repo${template:+, made from $template}."
+echo "Bootstrapping $owner/$repo."
 echo
 
 ask project 'GCP project id (globally unique)' "$repo"
@@ -122,18 +121,6 @@ description=$(jq '.description // ""' <<<"$repo_json") private=$private repo=$re
 mv .github/settings.yml.new .github/settings.yml
 sed -i.bak -E "s/@[A-Za-z0-9-]+/@$owner/g" .github/CODEOWNERS
 rm -f .github/CODEOWNERS.bak
-
-if [ -n "$template" ]; then
-  # Call the template's workflows and actions instead of keeping copies (docs/decisions/0005-ci.md).
-  sha=$(git ls-remote "https://github.com/$template" refs/heads/main | cut -f1)
-  for caller in .github/workflows/*.yaml; do
-    case "$caller" in */reusable-*) continue ;; esac
-    sed -i.bak -E "s#uses: \$/\.github/workflows/(reusable-[^ ]+\.yaml)#uses: $template/.github/workflows/\1@$sha \# main#" "$caller"
-    rm -f "$caller.bak"
-  done
-  git rm -rq --ignore-unmatch .github/workflows/reusable-*.yaml .github/actions
-  echo "Workflows now call $template at $sha; Renovate keeps that pin current."
-fi
 
 echo
 if gcloud storage ls "gs://$project-terraform-state/root/default.tfstate" >/dev/null 2>&1; then
