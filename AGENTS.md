@@ -9,6 +9,7 @@ Rules for coding agents and contributors. The reasons behind them are in [`docs/
 5. [Pull request checks](docs/decisions/0005-ci.md)
 6. [Releases and deploys](docs/decisions/0006-releases-and-deploys.md)
 7. [Infrastructure](docs/decisions/0007-infrastructure.md)
+8. [The behaviour contract](docs/decisions/0008-behaviour-contract.md)
 
 Claude Code loads this file through its `agents-md` plugin, but only while the repository has no `CLAUDE.md`.
 
@@ -18,6 +19,7 @@ Claude Code loads this file through its `agents-md` plugin, but only while the r
 | --- | --- |
 | `services/backend` | Go API on Cloud Run: `cmd/` and `internal/{entity,repository,service}` |
 | `services/frontend` | Vite/React app on a Cloudflare Worker with static assets |
+| `services/*/features` | The business rules each service enforces, as scenarios its tests run |
 | `packages/api` | `openapi.yaml`, the contract both services generate from |
 | `infrastructure` | Terraform: `root` once per app, `env` once per environment, `config/` per root; `bootstrap.sh` |
 | `.github` | Workflows, composite actions, `settings.yml` (branch protection) |
@@ -44,6 +46,7 @@ In a Claude Code cloud session, `.claude/hooks/session-start.sh` installs the to
 
 - Never apply or deploy by hand (`terraform apply`, `gcloud run deploy`, `wrangler`). The workflows do it, and `.claude/settings.json` denies them. The one exception is `infrastructure/bootstrap.sh` ([7](docs/decisions/0007-infrastructure.md)).
 - Declare routes and wire shapes only in `packages/api/openapi.yaml`. Never hand-edit `services/backend/internal/api` or `services/frontend/src/gen`; regenerate them and commit them with the spec ([2](docs/decisions/0002-api-contract.md)).
+- Business rules are the scenarios in `services/*/features`, each in the service that enforces it. Write a new rule's scenario first and agree it with the user. Never change an existing one to make code pass; a rule the user wants changed needs a `Behaviour-Change:` line in the pull request body ([8](docs/decisions/0008-behaviour-contract.md)).
 - Write no wire types by hand: no `export interface` in `api.ts`, and no `json:"..."` tags in `internal/service`.
 - Keep wire changes additive unless the pull request is marked breaking ([2](docs/decisions/0002-api-contract.md)).
 - Add a resource by declaring it in `openapi.yaml`, generating the types, then writing each layer by hand the way `note` does ([getting started](docs/getting-started.md#4-make-it-yours) lists the files). Every resource action needs a line in `services/backend/internal/entity/access.go` ([3](docs/decisions/0003-backend.md)).

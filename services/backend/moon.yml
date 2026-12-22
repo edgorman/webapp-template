@@ -17,7 +17,7 @@ tasks:
     inputs: ['@group(sources)']
   test:
     command: 'go test ./...'
-    inputs: ['@group(sources)', 'project://packages/api', '$FIRESTORE_EMULATOR_HOST']
+    inputs: ['@group(sources)', 'features/**/*', 'project://packages/api', '$FIRESTORE_EMULATOR_HOST']
   build:
     command: 'go build ./...'
     inputs: ['@group(sources)']

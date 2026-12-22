@@ -59,3 +59,25 @@ jobs:
         run: moon ci packages/api:breaking
         env:
           MOON_BASE: origin/main
+
+  behaviour-change:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require a marker when an existing rule changes
+        shell: bash
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          # -b ignores a realigned table (docs/decisions/0008-behaviour-contract.md).
+          diff=$(git diff -b --unified=0 --merge-base origin/main -- ':(glob)services/*/features/**' 'services/*features_test.go')
+          changed=$(grep -E '^-.*[^[:space:]]' <<<"$diff" | grep -v '^--- ' || true)
+          if [ -z "$changed" ]; then echo 'No existing rule changes.'; exit 0; fi
+          echo "$diff"
+          if grep -qE '^Behaviour-Change: *[^[:space:]]' <<<"$BODY"; then echo 'Marked as a behaviour change.'; exit 0; fi
+          echo "::error::This pull request changes or removes lines of an existing rule. If the owner agreed to that, say which rule and why on a 'Behaviour-Change:' line in the pull request body."
+          exit 1
