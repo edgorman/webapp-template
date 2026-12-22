@@ -10,6 +10,12 @@
   dependencyDashboard: {
     enabled: true,
   },
+  // Once a week, so staging and the release pull request aren't disturbed daily. Security updates ignore this.
+  schedule: [
+    '* 3-12 * * 1',
+  ],
+  // Most malicious releases are pulled within days. Security updates ignore this too.
+  minimumReleaseAge: '3 days',
   prConcurrentLimit: 0,
   prHourlyLimit: 0,
   customManagers: [
@@ -158,24 +164,26 @@
         'minor',
         'patch',
         'pin',
+        'pinDigest',
         'digest',
       ],
       automerge: true,
       automergeStrategy: 'squash',
     },
     {
-      // Most malicious npm releases are pulled within days.
-      matchDatasources: [
-        'npm',
-      ],
-      minimumReleaseAge: '3 days',
-    },
-    {
-      // A provider bump can change live infrastructure, so its plan needs reading.
-      matchManagers: [
-        'terraform',
+      // These can reach production or its credentials, so a code owner approves them (.github/CODEOWNERS).
+      matchFileNames: [
+        '.github/**',
+        'infrastructure/**',
       ],
       automerge: false,
+    },
+    {
+      // This registry gives no release dates, so a minimum age would hold its updates for ever.
+      matchPackageNames: [
+        'gcr.io/distroless/**',
+      ],
+      minimumReleaseAge: null,
     },
   ],
 }

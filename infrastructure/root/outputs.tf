@@ -17,11 +17,10 @@ output "workload_identity_provider" {
 }
 
 output "github_service_accounts" {
-  description = "Emails of the GitHub Actions identities: plan (read-only), deploy (main's apply and deploy workflows) and renovate. Also written to the *_SERVICE_ACCOUNT Actions variables."
+  description = "Emails of the GitHub Actions identities: plan (read-only) and deploy (main's apply and deploy workflows). Also written to the *_SERVICE_ACCOUNT Actions variables."
   value = {
-    plan     = google_service_account.github_plan.email
-    deploy   = google_service_account.github_deploy.email
-    renovate = google_service_account.github_renovate.email
+    plan   = google_service_account.github_plan.email
+    deploy = google_service_account.github_deploy.email
   }
 }
 

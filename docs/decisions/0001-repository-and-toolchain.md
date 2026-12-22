@@ -18,15 +18,14 @@ One repository holds a Go API, a React frontend, an OpenAPI contract, Terraform 
   - A restored cache loses the shim's executable bit.
   - moon installing its own proto while a task is already calling a shim races it.
 - **`moon run :dev` runs the whole app locally:** root's Firestore emulator, `services/backend:dev` against it with `DEV_AUTH`, and `services/frontend:dev`, whose Vite server proxies `/api` the way the Worker does ([4](0004-frontend.md)).
-- **Renovate runs from `renovate.yaml`** with the GitHub PAT, hourly on Monday mornings.
-  - **Minor, patch and digest updates merge themselves.** Renovate turns on GitHub's auto-merge, which squash-merges once the required checks pass. Each merge deploys to staging and joins the open release pull request, so production waits for that one merge ([6](0006-releases-and-deploys.md)).
-    - A pull request must be up to date with `main`, and only Renovate updates its own. Each merge therefore waits for the next hourly run, and one run a week would merge one pull request a week.
-    - An npm release has to be three days old.
-  - **A person merges** majors and Terraform providers (their plan needs reading).
-  - A pull request doesn't run the deploy workflows, so a bad bump to an action only they use shows up when the merge deploys to staging, before it can reach production.
+- **Renovate is Mend's hosted app**, configured by `.github/renovate.json5`. It opens updates on Monday mornings and security updates at once.
+  - It has its own GitHub identity, so its pull requests can be told apart from a person's, and it needs no token, workflow or GCP project. The price is that Mend can write to the repository, workflows included.
+  - **Minor, patch and digest updates merge themselves.** Mend's `renovate-approve` app gives the required approval, and GitHub squash-merges once the checks pass. Each merge deploys to staging and joins the open release pull request, so production waits for that one merge ([6](0006-releases-and-deploys.md)).
+  - **A person merges** majors, and anything in `.github` or `infrastructure`, because those run with production's credentials ([5](0005-ci.md)).
+  - A release has to be three days old. Security updates don't wait, nor does the distroless image, whose registry gives no release dates.
   - It opens one grouped `build(deps):` PR per area: `backend-deps`, `frontend-deps`, `infrastructure-deps` and `ci-deps`.
   - A pin no package manager covers has a `# renovate:` comment on the line above.
-  - Dependabot alerts stay on; its version updates are off.
+  - Dependabot alerts stay on, because Renovate reads them. Its own pull requests are off.
 
 ## Consequences
 

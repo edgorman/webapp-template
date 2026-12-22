@@ -59,12 +59,12 @@ The plan job posts its output as a PR comment. Read it:
 - **Title**: a Conventional Commit (`feat(backend): ...`, `fix(ci): ...`). PRs are squash-merged with the PR title as the commit subject, and versioning is computed from that subject. Fix a non-conforming title on a PR you opened.
 - **Body**: follow `.github/PULL_REQUEST_TEMPLATE.md` (Summary, `Closes #`, Area checkboxes, Testing).
 - **`strict: true`**: the branch must be up to date with `main`. When it's behind, merge `origin/main` in. Never rebase or force-push; `allow_force_pushes: false` and squash merge keep `main` linear anyway.
-- **Approval**: none is required, because the owner's account opens every PR and can't approve its own (`docs/decisions/0005-ci.md`). Green checks don't mean you may merge: the owner does.
+- **Approval**: one is required, plus a code owner's for what `.github/CODEOWNERS` lists. A push dismisses it (`docs/decisions/0005-ci.md`). Never approve or merge: a person does.
 - **`required_conversation_resolution`**: resolve every thread you've addressed, and reply on any you're not changing.
 
 ## Dependency PRs
 
-`build(deps)` PRs come from self-hosted Renovate, grouped per area (`backend-deps`, `frontend-deps`, `infrastructure-deps`, `ci-deps`). Minor, patch and digest updates merge themselves once green; the rest wait for the owner (`docs/decisions/0001-repository-and-toolchain.md`). One that is still open has usually failed a check:
+`build(deps)` PRs come from Mend's Renovate app, grouped per area (`backend-deps`, `frontend-deps`, `infrastructure-deps`, `ci-deps`). Minor, patch and digest updates merge themselves once green, unless they touch `.github` or `infrastructure`; the rest wait for a person (`docs/decisions/0001-repository-and-toolchain.md`). One that is still open has usually failed a check:
 
 - Go: if the bump moves `go.mod`'s `go` line, `root:go-version-sync` fails. Bump `.prototools` and the `Dockerfile` image in the same PR. Then run `moon run packages/api:generate` and commit the output: a new Go can compress the spec embedded in `api.gen.go` differently, which fails `packages/api:drift`.
 - `oapi-codegen` (a `go tool` in `go.mod`) or `openapi-typescript` (`packages/api/package.json`): run `moon run packages/api:generate` and commit the output, or `packages/api:drift` fails.
