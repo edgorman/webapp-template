@@ -39,6 +39,8 @@ func main() {
 func run(ctx context.Context) error {
 	environment := envOr("ENVIRONMENT", "development")
 	port := envOr("PORT", "8080")
+	// Set on promotion, because a release can ship an image built from the commit before its own.
+	commit := envOr("COMMIT_SHA", commit)
 
 	verifier, err := tokenVerifier(environment, os.Getenv("DEV_AUTH") == "true", os.Getenv("GOOGLE_CLIENT_ID"))
 	if err != nil {

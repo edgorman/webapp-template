@@ -88,6 +88,7 @@ resource "google_service_account_iam_member" "github_plan_wif" {
 resource "google_service_account_iam_member" "github_deploy_wif" {
   for_each = toset([
     "push-commit.yaml",
+    "push-release.yaml",
     "promote-release.yaml",
     "apply-infrastructure.yaml",
   ])

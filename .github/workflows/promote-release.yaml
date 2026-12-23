@@ -79,7 +79,8 @@ jobs:
       - name: Tag the image with its release
         run: gcloud artifacts docker tags add "$IMAGE:$SHA" "$IMAGE:release-$RELEASE" --quiet
       - name: Deploy to production
-        run: gcloud run deploy "$SERVICE-prod" --image="$IMAGE:$SHA" --region="$REGION" --project="$PROJECT" --quiet
+        # The image may carry an earlier commit's SHA, so the released one is set here.
+        run: gcloud run deploy "$SERVICE-prod" --image="$IMAGE:$SHA" --update-env-vars="COMMIT_SHA=$SHA" --region="$REGION" --project="$PROJECT" --quiet
 
   services-frontend:
     needs: [target, services]

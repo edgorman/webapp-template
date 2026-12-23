@@ -1,0 +1,109 @@
+name: 'Push Release'
+
+# Merging the release pull request. It ships what staging already ran, so nothing is built here.
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/.release-please-manifest.json
+
+concurrency:
+  # Shared with push-commit.yaml, so the staging run this release relies on has finished.
+  group: push-commit-root-main
+  cancel-in-progress: false
+  queue: max
+
+permissions:
+  contents: read
+
+jobs:
+  # Files the previous commit's images and bundle under the release commit's SHA, where promotion and
+  # a later rollback look for them.
+  reuse-staged:
+    if: vars.WORKLOAD_IDENTITY_PROVIDER != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: staged
+        name: Check that staging passed
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if git diff --name-only HEAD~1 | grep -vxE '\.github/\.release-please-manifest\.json|CHANGELOG\.md'; then
+            echo '::error::This release commit changes the files above, which staging has not run.'
+            exit 1
+          fi
+          sha=$(git rev-parse HEAD~1)
+          passed=$(gh run list --workflow push-commit.yaml --branch main --commit "$sha" --status success --limit 1 --json databaseId --jq 'length > 0')
+          if [ "$passed" != true ]; then
+            echo "::error::Push Commit has not passed on $sha. Re-run its failed jobs, then re-run this run."
+            exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
+        with:
+          workload_identity_provider: ${{ vars.WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}
+      - name: Reuse the images and the bundle
+        shell: bash
+        env:
+          PROJECT: ${{ vars.GCP_PROJECT_ID }}
+          REGION: ${{ vars.GCP_REGION }}
+          STAGED: ${{ steps.staged.outputs.sha }}
+        run: |
+          for service in $(jq -r '.services | keys[]' infrastructure/env/services.auto.tfvars.json); do
+            image="$REGION-docker.pkg.dev/$PROJECT/backend/$service"
+            gcloud artifacts docker tags add "$image:$STAGED" "$image:$GITHUB_SHA" --quiet
+          done
+          gcloud storage rsync --recursive "gs://$PROJECT-frontend/$STAGED" "gs://$PROJECT-frontend/$GITHUB_SHA"
+
+  release-please:
+    needs: reuse-staged
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
+        with:
+          workload_identity_provider: ${{ vars.WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}
+      - id: secrets
+        uses: google-github-actions/get-secretmanager-secrets@bc9c54b29fdffb8a47776820a7d26e77b379d262 # v3.0.0
+        with:
+          secrets: |-
+            release_please_token: projects/${{ vars.GCP_PROJECT_ID }}/secrets/github_provider_token/versions/latest
+      - id: release
+        uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+        with:
+          token: ${{ steps.secrets.outputs.release_please_token }}
+          # The release pull request is push-commit.yaml's, after staging passes.
+          skip-github-pull-request: true
+          config-file: .github/release-please-config.json
+          manifest-file: .github/.release-please-manifest.json
+
+  promote:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    permissions:
+      contents: read
+      id-token: write
+    uses: $/.github/workflows/promote-release.yaml
+    with:
+      tag: ${{ needs.release-please.outputs.tag_name }}
+      sha: ${{ github.sha }}
