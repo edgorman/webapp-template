@@ -4,6 +4,10 @@ on:
   push:
     branches:
       - main
+    # A release commit changes only these, and push-release.yaml takes it.
+    paths-ignore:
+      - .github/.release-please-manifest.json
+      - CHANGELOG.md
 
 concurrency:
   group: push-commit-root-main
@@ -24,11 +28,9 @@ jobs:
       id-token: write
     outputs:
       services: ${{ steps.commit.outputs.services }}
-      release: ${{ steps.commit.outputs.release }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          fetch-depth: 2
           persist-credentials: false
       - id: commit
         name: Read the commit
@@ -39,12 +41,7 @@ jobs:
         run: |
           services=$(jq -c '.services | keys' infrastructure/env/services.auto.tfvars.json)
           deployed=$(gh run list --workflow push-commit.yaml --branch main --status success --limit 1 --json databaseId --jq 'length > 0')
-          # Merging the release pull request is the only thing that changes the manifest.
-          release=false
-          if git rev-parse -q --verify HEAD~1 >/dev/null && ! git diff --quiet HEAD~1 -- .github/.release-please-manifest.json; then
-            release=true
-          fi
-          printf '%s\n' "services=$services" "deployed=$deployed" "release=$release" | tee -a "$GITHUB_OUTPUT"
+          printf '%s\n' "services=$services" "deployed=$deployed" | tee -a "$GITHUB_OUTPUT"
       # Infrastructure is applied on its pull request (docs/decisions/0005-ci.md), which a repository's
       # first deploy never had.
       - name: Authenticate to Google Cloud
@@ -187,14 +184,11 @@ jobs:
           SMOKE_BASE_URL: ${{ vars.STAGING_URL }}
 
   release-please:
-    needs: [setup, smoke]
+    needs: smoke
     runs-on: ubuntu-latest
     permissions:
       contents: read
       id-token: write
-    outputs:
-      release_created: ${{ steps.release.outputs.release_created }}
-      tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
@@ -206,22 +200,10 @@ jobs:
         with:
           secrets: |-
             release_please_token: projects/${{ vars.GCP_PROJECT_ID }}/secrets/github_provider_token/versions/latest
-      - id: release
-        uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
         with:
           token: ${{ steps.secrets.outputs.release_please_token }}
-          # Only the release commit's own run tags it, because only that run has built its artifacts.
-          skip-github-release: ${{ needs.setup.outputs.release != 'true' }}
+          # Tagging is push-release.yaml's, on the release commit.
+          skip-github-release: true
           config-file: .github/release-please-config.json
           manifest-file: .github/.release-please-manifest.json
-
-  promote:
-    needs: release-please
-    if: needs.release-please.outputs.release_created == 'true'
-    permissions:
-      contents: read
-      id-token: write
-    uses: $/.github/workflows/promote-release.yaml
-    with:
-      tag: ${{ needs.release-please.outputs.tag_name }}
-      sha: ${{ github.sha }}
