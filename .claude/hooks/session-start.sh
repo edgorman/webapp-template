@@ -27,7 +27,7 @@ if ! "$BIN_DIR/terraform" version 2>/dev/null | head -1 | grep -qx "Terraform v$
 fi
 
 # renovate: datasource=github-releases depName=moonrepo/proto extractVersion=^v(?<version>.+)$
-proto_version='0.65.0'
+proto_version='0.65.2'
 moon_version="$(sed -n 's/^moon = "\([^"]*\)".*/\1/p' .prototools | head -1)"
 if ! "$BIN_DIR/proto" --version 2>/dev/null | grep -qx "$proto_version"; then
   proto_tmp="$(mktemp -d)"
