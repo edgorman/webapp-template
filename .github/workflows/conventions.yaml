@@ -13,6 +13,12 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  # moon, and the proto 0.62.2 it installs, look for plugins at ghcr.io/moonrepo, which is gone since the
+  # project became titon. Remove once moon's defaults move (https://moonrepo.dev/blog/titon-github-rename).
+  MOON_BUILTIN_REGISTRY_NAMESPACE: titon
+  PROTO_BUILTIN_REGISTRY_NAMESPACE: titon
+
 jobs:
   pr-title:
     runs-on: ubuntu-latest
@@ -50,7 +56,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - if: steps.marked.outputs.breaking != 'true'
-        uses: moonrepo/setup-toolchain@966619d7b96f9e64b8b672ae3e1f70dc3aeb6dfc # v0.6.5
+        uses: titon/setup-toolchain@966619d7b96f9e64b8b672ae3e1f70dc3aeb6dfc # v0.6.5
         with:
           auto-install: true
           auto-setup: true
